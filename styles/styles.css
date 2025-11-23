@@ -1,28 +1,26 @@
-/* Parent container holding all folders in one row */
+
 .folders {
   display: flex;
-  justify-content: center;  /* centers the row horizontally */
-  gap: 40px;                /* space between items */
+  justify-content: center;  
+  gap: 40px;               
 }
 
-/* Each icon+label group (same size for all) */
+
 .folder-card {
-  width: 140px;             /* make all cards the same width */
+  width: 140px;    
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-decoration: none;    /* remove underline on links */
-  color: inherit;           /* keep page text color */
+  text-decoration: none;   
+  color: inherit;          
 }
 
-/* Folder icon */
 .folder-card img {
   width: 60px;
   height: 60px;
   display: block;
 }
 
-/* Label under the icon */
 .folder-card .label {
   margin-top: 8px;
   font-size: 14px;
