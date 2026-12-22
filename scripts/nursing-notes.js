@@ -12,6 +12,8 @@ window.nursingNotes = (function () {
     ['contraindications', 'Contraindications'],
     ['dose', 'Dose'],
   ];
+  // Herbal supplements have no brand lookup and no Dose box.
+  const HERBAL = 'herbal-supplements';
   const SOURCES = [['uworld', 'UWorld'], ['ati', 'ATI']];
   const NOTE_FIELDS = 'id, parent_id, section, source, body, long_note, images, starred';
   const MAX_IMAGES = 12;
@@ -152,7 +154,7 @@ window.nursingNotes = (function () {
   }
 
   async function addMedication(classification, name) {
-    const brand = await window.medicationLookup.brands(name);
+    const brand = classification === HERBAL ? '' : await window.medicationLookup.brands(name);
     return run(db.from('medications').insert({ classification, name, brand }).select('id, name, brand').single());
   }
 
@@ -733,6 +735,9 @@ window.nursingNotes = (function () {
     await pictures.prepare(notes.flatMap((note) => note.images));
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
+    // A dose written before a medication was moved here still shows.
+    const sections = SECTIONS.filter(([key]) => key !== 'dose' || slug !== HERBAL
+      || notes.some((note) => note.section === 'dose'));
     const panel = sidePanel();
     openPanel = panel;
     const heading = el('div', { className: 'med-heading' });
@@ -906,7 +911,7 @@ window.nursingNotes = (function () {
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
       el('div', { className: 'med-layout' },
-        el('div', { className: 'section-grid' }, ...SECTIONS.map(([key, label]) =>
+        el('div', { className: 'section-grid' }, ...sections.map(([key, label]) =>
           sectionBox(id, key, label, notes.filter((note) => note.section === key), panel))),
         panel.node),
     ];

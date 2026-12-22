@@ -635,6 +635,31 @@ phytonadione: Mephyton
 vitamin k: Mephyton
 calcitriol: Rocaltrol
 
+# herbal-supplements
+ginkgo biloba:
+ginkgo:
+ginseng:
+saw palmetto:
+black cohosh:
+st. john wort:
+st. john's wort:
+st john's wort:
+st john wort:
+kava:
+licorice:
+echinacea:
+ephedra:
+garlic:
+ginger:
+valerian:
+feverfew:
+turmeric:
+milk thistle:
+evening primrose:
+chamomile:
+hawthorn:
+goldenseal:
+
 # none
 ranolazine: Ranexa
 ivabradine: Corlanor
@@ -678,8 +703,8 @@ idarucizumab: Praxbind`;
       group = line === '# none' ? null : line.slice(2);
       return;
     }
-    const at = line.indexOf(': ');
-    common.set(line.slice(0, at), { brands: line.slice(at + 2), classification: group });
+    const at = line.indexOf(':');
+    common.set(line.slice(0, at), { brands: line.slice(at + 1).trim(), classification: group });
   });
 
   function lookUp(name) {
