@@ -845,3 +845,50 @@ mark {
 .med-note textarea {
   margin-bottom: 10px;
 }
+
+/* Search, and the choice between classifications and all medications. */
+.find-med {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.find-med input {
+  flex: 1 1 200px;
+  max-width: 360px;
+}
+
+.view-choices {
+  display: flex;
+}
+
+.view-choice {
+  padding: 8px 14px;
+  border: 2px solid #1F3864;
+  background: #fff;
+  color: #1F3864;
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-choice:first-child {
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.view-choice:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.view-choice[aria-pressed="true"] {
+  background: #1F3864;
+  color: #fff;
+}
+
+.in-class {
+  display: block;
+  margin-top: 5px;
+  color: #3D6FB4;
+  font-size: 12.5px;
+}

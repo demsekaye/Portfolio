@@ -160,10 +160,16 @@ window.nursingNotes = (function () {
 
   const classTools = document.getElementById('class-tools');
 
+  const classTitle = classesPage.querySelector('h2');
+  const classGroups = [...classesPage.querySelectorAll('section')];
+  // Kept while moving around, so going back returns to the same list.
+  let showAll = false;
+  let search = '';
+
   function showCounts(meds) {
     const counts = {};
     meds.forEach((med) => { counts[med.classification] = (counts[med.classification] || 0) + 1; });
-    classesPage.querySelectorAll('.med-box').forEach((box) => {
+    classesPage.querySelectorAll('section .med-box').forEach((box) => {
       box.querySelector('.count')?.remove();
       const count = counts[box.getAttribute('href').slice(2)];
       if (!count) return;
@@ -176,7 +182,7 @@ window.nursingNotes = (function () {
   function classChoice(first) {
     return el('select', {},
       ...(first ? [el('option', { value: '', textContent: first })] : []),
-      ...[...classesPage.querySelectorAll('section')].map((group) => {
+      ...classGroups.map((group) => {
         const options = el('optgroup', { label: group.querySelector('h3').textContent });
         group.querySelectorAll('.med-box').forEach((box) => {
           const slug = box.getAttribute('href').slice(2);
@@ -187,10 +193,52 @@ window.nursingNotes = (function () {
   }
 
   async function allClassesPage(isCurrent) {
+    let meds = null;
     const reload = async () => {
-      const meds = await run(db.from('medications').select('classification'));
-      if (isCurrent()) showCounts(meds);
+      const found = await run(db.from('medications').select('id, name, brand, classification'));
+      if (!isCurrent()) return;
+      meds = found.sort((a, b) => a.name.localeCompare(b.name));
+      showCounts(meds);
+      draw();
     };
+
+    const searchBox = el('input', { type: 'search', placeholder: 'Search medications', value: search });
+    searchBox.setAttribute('aria-label', 'Search medications by generic or brand name');
+    searchBox.addEventListener('input', () => {
+      search = searchBox.value;
+      draw();
+    });
+    const views = [[false, 'Classifications'], [true, 'All medications']].map(([all, label]) => {
+      const node = button(label, 'view-choice', () => {
+        showAll = all;
+        search = '';
+        searchBox.value = '';
+        draw();
+      });
+      node.dataset.all = all;
+      return node;
+    });
+    const list = el('ul', { className: 'med-grid' });
+    const empty = el('p', { className: 'nothing' });
+    empty.setAttribute('role', 'status');
+
+    // Searching shows matching medications in either view.
+    function draw() {
+      const words = search.trim().toLowerCase();
+      const asList = showAll || Boolean(words);
+      views.forEach((node) => node.setAttribute('aria-pressed', node.dataset.all === String(showAll)));
+      classTitle.textContent = showAll ? 'All Medications' : 'Medication Classifications';
+      classGroups.forEach((group) => { group.hidden = asList; });
+      list.hidden = !asList;
+      empty.textContent = '';
+      if (!asList || !meds) return;
+      const matches = meds.filter((med) => `${med.name} ${med.brand || ''}`.toLowerCase().includes(words));
+      list.replaceChildren(...matches.map((med) => el('li', {},
+        el('a', { className: 'med-box', href: `#/${med.classification}/${med.id}` },
+          el('span', {}, el('span', { textContent: med.name }), ...brandLine(med),
+            el('span', { className: 'in-class', textContent: classNames[med.classification] }))))));
+      if (!matches.length) empty.textContent = words ? `No medications match "${search.trim()}".` : 'No medications yet.';
+    }
     classTools.replaceChildren();
     const errorLine = errorText();
     if (!viewing) {
@@ -231,6 +279,11 @@ window.nursingNotes = (function () {
     } else {
       classTools.append(errorLine);
     }
+    const choices = el('div', { className: 'view-choices' }, ...views);
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Show');
+    classTools.append(el('div', { className: 'find-med' }, searchBox, choices), empty, list);
+    draw();
     try {
       await reload();
     } catch (error) {
@@ -282,6 +335,8 @@ window.nursingNotes = (function () {
   // ---- One medication ----
 
   // The box for adding a detail, or editing one when `note` is given.
+  // While adding, Enter saves and asks for the next one (`another` is true),
+  // and Shift+Enter starts a new line.
   function noteForm(note, source, onSave, onCancel) {
     const group = 'source-' + Math.random().toString(36).slice(2);
     const choice = el('fieldset', { className: 'source-choice' }, el('legend', { className: 'sr-only', textContent: 'Source' }));
@@ -293,6 +348,18 @@ window.nursingNotes = (function () {
     const text = el('textarea', { maxLength: 10000, required: !note?.images.length, value: note ? note.body : '' });
     text.setAttribute('aria-label', 'Details');
     text.dataset.original = text.value;
+    let another = false;
+    if (!note) {
+      text.placeholder = 'Enter saves and starts the next one. Shift+Enter adds a line.';
+      text.addEventListener('keydown', (event) => {
+        // isComposing: Enter is still choosing a character, not finishing.
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        if (!text.value.trim() || text.readOnly) return;
+        another = true;
+        form.requestSubmit();
+      });
+    }
     const errorLine = errorText();
     const form = el('form', { className: 'note-form' }, choice, text, errorLine,
       el('div', { className: 'actions' },
@@ -302,7 +369,11 @@ window.nursingNotes = (function () {
       event.preventDefault();
       const body = text.value.trim();
       if (!body && text.required) return;
-      attempt(form, errorLine, () => onSave({ body, source: form.querySelector('input:checked').value }));
+      const next = another;
+      another = false;
+      text.readOnly = true;
+      attempt(form, errorLine, () => onSave({ body, source: form.querySelector('input:checked').value }, next))
+        .finally(() => { text.readOnly = false; });
     });
     return form;
   }
@@ -607,15 +678,17 @@ window.nursingNotes = (function () {
       }
 
       function addSub() {
-        if (subForm.childElementCount) {
-          subForm.querySelector('textarea').focus();
-          return;
-        }
-        const form = noteForm(null, note.source, async (values) => {
+        if (subForm.childElementCount) subForm.querySelector('textarea').focus();
+        else openSubForm(note.source);
+      }
+
+      function openSubForm(source) {
+        const form = noteForm(null, source, async (values, another) => {
           subs.append(noteRow(await save({ parent_id: note.id, ...values })));
-          subForm.replaceChildren();
+          if (another) openSubForm(values.source);
+          else subForm.replaceChildren();
         }, () => subForm.replaceChildren());
-        subForm.append(form);
+        subForm.replaceChildren(form);
         form.querySelector('textarea').focus();
       }
 
@@ -625,14 +698,18 @@ window.nursingNotes = (function () {
     }
 
     function showAddButton() {
-      const add = button('Add details', 'button quiet', showForm);
+      const add = button('Add details', 'button quiet', () => showForm('uworld'));
       add.setAttribute('aria-label', 'Add details to ' + label);
       footer.replaceChildren(add);
     }
 
-    function showForm() {
-      const form = noteForm(null, 'uworld', async (values) => {
+    function showForm(source) {
+      const form = noteForm(null, source, async (values, another) => {
         list.append(noteRow(await save(values)));
+        if (another) {
+          showForm(values.source);
+          return;
+        }
         showAddButton();
         footer.querySelector('button').focus();
       }, showAddButton);
@@ -913,6 +990,8 @@ window.nursingNotes = (function () {
       renderCount++;
       detailPage.replaceChildren();
       classTools.replaceChildren();
+      showAll = false;
+      search = '';
       showCounts([]);
     },
   };
