@@ -1014,3 +1014,34 @@ mark {
 .bold-button:hover {
   background: #DCE8F6;
 }
+
+.other-classes {
+  margin: 0 0 10px;
+  color: #5F7391;
+  font-size: 13.5px;
+}
+
+.other-classes:empty {
+  display: none;
+}
+
+/* A box's heading, with its own note under it. */
+.section-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-box .med-note {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.section-box .med-note:empty,
+.section-box:has(.med-note:not(:empty)) .section-top .icon-button {
+  display: none;
+}
+
+.section-box .med-note.filled {
+  padding: 6px 8px;
+}

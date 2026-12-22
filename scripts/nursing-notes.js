@@ -377,7 +377,8 @@ window.nursingNotes = (function () {
 
   // A note that is always visible on its page. `about` holds the note and its
   // star, and `save` stores changes to them.
-  function visibleNote(about, what, save) {
+  // With `quiet`, an empty note shows nothing and its `write` opens it instead.
+  function visibleNote(about, what, save, quiet = false) {
     const line = el('div', { className: 'med-note' });
     const errorLine = errorText();
 
@@ -392,7 +393,7 @@ window.nursingNotes = (function () {
     function read() {
       line.classList.toggle('filled', Boolean(about.note));
       if (!about.note) {
-        line.replaceChildren(...(viewing ? [] : [button('+ Note', 'link-button', write)]));
+        line.replaceChildren(...(viewing || quiet ? [] : [button('+ Note', 'link-button', write)]));
         return;
       }
       line.replaceChildren(
@@ -424,7 +425,7 @@ window.nursingNotes = (function () {
     }
 
     read();
-    return [line, errorLine];
+    return Object.assign([line, errorLine], { write });
   }
 
   // ---- One classification ----
@@ -739,8 +740,13 @@ window.nursingNotes = (function () {
     };
   }
 
-  function sectionBox(medId, section, label, notes, panel) {
-    const box = el('section', { className: 'section-box' }, el('h3', { textContent: label }));
+  function sectionBox(medId, section, label, notes, panel, about) {
+    const headingNote = visibleNote(about, 'box', (changes) =>
+      run(db.from('section_notes').upsert({ medication_id: medId, section, ...about, ...changes }, { onConflict: 'medication_id,section' }).select('section').single()), true);
+    const box = el('section', { className: 'section-box' },
+      el('div', { className: 'section-top' }, el('h3', { textContent: label }),
+        ...(viewing ? [] : [iconButton('long', `Add a note to ${label}`, headingNote.write)])),
+      ...headingNote);
     const list = el('div');
     const footer = el('div');
 
@@ -903,9 +909,10 @@ window.nursingNotes = (function () {
   }
 
   async function medPage(slug, id) {
-    const [med, notes] = await Promise.all([
-      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred, images').eq('id', id).eq('classification', slug).maybeSingle()),
+    const [med, notes, headingNotes] = await Promise.all([
+      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred, images, other_classifications').eq('id', id).eq('classification', slug).maybeSingle()),
       run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
+      run(db.from('section_notes').select('section, note, note_starred').eq('medication_id', id)),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
     await pictures.prepare([...(med?.images || []), ...notes.flatMap((note) => note.images)]);
@@ -913,7 +920,11 @@ window.nursingNotes = (function () {
 
     // A dose written before a medication was moved here still shows.
     // Someone who cannot edit only sees boxes that have something in them.
-    const sections = SECTIONS.filter(([key]) => notes.some((note) => note.section === key)
+    const aboutSection = (key) => {
+      const { note = null, note_starred = false } = headingNotes.find((each) => each.section === key) || {};
+      return { note, note_starred };
+    };
+    const sections = SECTIONS.filter(([key]) => notes.some((note) => note.section === key) || aboutSection(key).note
       || (!viewing && !(key === 'dose' && slug === HERBAL)));
     const photos = gallery(med, (images) =>
       run(db.from('medications').update({ images }).eq('id', id).select('id').single()));
@@ -923,7 +934,10 @@ window.nursingNotes = (function () {
     const heading = el('div', { className: 'med-heading' });
     const errorLine = errorText();
 
+    const othersLine = el('p', { className: 'other-classes' });
+
     function showHeading() {
+      othersLine.textContent = med.other_classifications ? `Other Classifications: ${med.other_classifications}` : '';
       heading.replaceChildren(
         el('h2', {}, el('span', { textContent: med.name }), ...brandLine(med)),
         ...(viewing ? [] : [el('div', { className: 'note-tools' },
@@ -935,18 +949,20 @@ window.nursingNotes = (function () {
     function editHeading() {
       const name = el('input', { type: 'text', value: med.name, maxLength: 120, required: true });
       const brand = el('input', { type: 'text', value: med.brand || '', maxLength: 200 });
+      const others = el('input', { type: 'text', value: med.other_classifications || '', maxLength: 500 });
       const group = classChoice();
       group.value = slug;
       const form = el('form', { className: 'med-form' },
         el('label', {}, 'Generic name', name),
         el('label', {}, 'Brand name', brand),
         el('label', {}, 'Classification', group),
+        el('label', {}, 'Other classifications', others),
         el('div', { className: 'actions' },
           el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
           button('Cancel', 'button quiet', showHeading)));
       form.addEventListener('submit', (event) => {
         event.preventDefault();
-        const changes = { name: name.value.trim(), brand: brand.value.trim() };
+        const changes = { name: name.value.trim(), brand: brand.value.trim(), other_classifications: others.value.trim() || null };
         if (!changes.name) return;
         attempt(form, errorLine, async () => {
           // A new generic name with an untouched brand gets a fresh lookup.
@@ -955,7 +971,7 @@ window.nursingNotes = (function () {
           }
           const moved = group.value !== slug;
           if (moved) changes.classification = group.value;
-          Object.assign(med, await run(db.from('medications').update(changes).eq('id', id).select('id, name, brand').single()));
+          Object.assign(med, await run(db.from('medications').update(changes).eq('id', id).select('id, name, brand, other_classifications').single()));
           if (moved) {
             location.replace(`#/${group.value}/${id}`);
             return;
@@ -1061,13 +1077,13 @@ window.nursingNotes = (function () {
     if (!viewing) fillBrand(med, () => { if (!heading.querySelector('form')) showHeading(); });
 
     return [
-      trail, photos.frame, heading, errorLine, ...photos.messages, routeLine, routeError, noteLine, noteError,
+      trail, photos.frame, heading, errorLine, ...photos.messages, routeLine, routeError, othersLine, noteLine, noteError,
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
       el('div', { className: 'med-layout' },
         sections.length
           ? columns(sections.map(([key, label]) =>
-            sectionBox(id, key, label, notes.filter((note) => note.section === key), panel)))
+            sectionBox(id, key, label, notes.filter((note) => note.section === key), panel, aboutSection(key))))
           : el('p', { className: 'nothing', textContent: 'No details yet.' }),
         panel.node),
     ];
