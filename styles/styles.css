@@ -986,3 +986,31 @@ mark {
   min-width: 0;
   max-width: 460px;
 }
+
+/* The medication's own image, above its name. */
+.med-photo {
+  width: 260px;
+  max-width: 100%;
+  margin: 14px 0 0;
+}
+
+.med-photo .enlarge img {
+  max-height: 180px;
+}
+
+.bold-button {
+  width: 30px;
+  height: 28px;
+  margin-bottom: 6px;
+  border: 1px solid #B4C2D6;
+  border-radius: 6px;
+  background: #fff;
+  color: #1F3864;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.bold-button:hover {
+  background: #DCE8F6;
+}

@@ -90,11 +90,59 @@ window.nursingNotes = (function () {
     return node;
   }
 
-  function starredText(text) {
+  // Notes keep bold text between pairs of stars, like **this**.
+  function withBold(text) {
+    return text.split(/\*\*(\S(?:.*?\S)?)\*\*/s)
+      .map((part, i) => (i % 2 ? el('strong', { textContent: part }) : part));
+  }
+
+  // Bolds the selected text, or removes bold if it already has it.
+  function toggleBold(text) {
+    text.focus();
+    const { value } = text;
+    let { selectionStart: start, selectionEnd: end } = text;
+    while (start < end && /\s/.test(value[start])) start += 1;
+    while (end > start && /\s/.test(value[end - 1])) end -= 1;
+    const picked = value.slice(start, end);
+    let replacement = `**${picked}**`;
+    let inside = 2;
+    if (value.slice(start - 2, start) === '**' && value.slice(end, end + 2) === '**') {
+      start -= 2;
+      end += 2;
+      replacement = picked;
+      inside = 0;
+    } else if (/^\*\*[^]+\*\*$/.test(picked)) {
+      replacement = picked.slice(2, -2);
+      inside = 0;
+    }
+    text.setSelectionRange(start, end);
+    // insertText keeps Ctrl+Z working. The other way is for browsers without it.
+    const done = replacement ? document.execCommand('insertText', false, replacement)
+      : document.execCommand('delete');
+    if (!done) text.setRangeText(replacement, start, end);
+    text.setSelectionRange(start + inside, start + replacement.length - inside);
+  }
+
+  function boldButton(text) {
+    text.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        toggleBold(text);
+      }
+    });
+    const node = button('B', 'bold-button', () => toggleBold(text));
+    // Keeps the text selected while the button is pressed.
+    node.addEventListener('mousedown', (event) => event.preventDefault());
+    node.title = 'Bold (Ctrl+B)';
+    node.setAttribute('aria-label', 'Bold');
+    return node;
+  }
+
+  function starredText(...content) {
     const star = icon('star');
     star.classList.add('star-mark');
     return [star, el('span', { className: 'sr-only', textContent: 'Starred. ' }),
-      el('mark', { textContent: text })];
+      el('mark', {}, ...content)];
   }
 
   async function run(query) {
@@ -354,14 +402,14 @@ window.nursingNotes = (function () {
           iconButton('remove', 'Delete note', () => {
             if (confirm('Delete this note?')) change(line, { note: null, note_starred: false });
           }))]),
-        el('p', {}, ...(about.note_starred ? starredText(about.note) : [about.note])));
+        el('p', {}, ...(about.note_starred ? starredText(...withBold(about.note)) : withBold(about.note))));
     }
 
     function write() {
       const text = el('textarea', { maxLength: 20000, value: about.note || '', placeholder: `Write a note about this ${what}` });
       text.setAttribute('aria-label', `Note about this ${what}`);
       text.dataset.original = text.value;
-      const form = el('form', { className: 'note-form' }, text,
+      const form = el('form', { className: 'note-form' }, boldButton(text), text,
         el('div', { className: 'actions' },
           el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
           button('Cancel', 'button quiet', read)));
@@ -473,8 +521,108 @@ window.nursingNotes = (function () {
     return form;
   }
 
+  // Images that save right away, shown one at a time. `owner` holds the list,
+  // `save` stores it, and `keepLast` may give a reason not to remove the last.
+  function gallery(owner, save, { changed, keepLast } = {}) {
+    const status = el('p', { className: 'nothing' });
+    status.setAttribute('role', 'status');
+    const errorLine = errorText();
+    const frame = el('div', { className: 'image-frame' });
+    let shown = 0;
+
+    // One image at a time, with arrows at the sides when there are more.
+    function draw() {
+      const total = owner.images.length;
+      frame.hidden = !total;
+      frame.replaceChildren();
+      if (!total) return;
+      shown = Math.min(shown, total - 1);
+      const path = owner.images[shown];
+      const picture = button('', 'enlarge', () => pictures.enlarge(path));
+      picture.setAttribute('aria-label', 'Enlarge image');
+      picture.append(pictures.show(path));
+      const move = (step) => () => {
+        shown = (shown + step + total) % total;
+        draw();
+        frame.querySelector(step < 0 ? '.previous' : '.next').focus();
+      };
+      frame.append(picture);
+      if (total > 1) {
+        const previous = iconButton('previous', 'Previous image', move(-1));
+        const next = iconButton('next', 'Next image', move(1));
+        previous.classList.add('previous');
+        next.classList.add('next');
+        frame.append(previous, next, el('span', { className: 'image-count', textContent: `${shown + 1} / ${total}` }));
+      }
+      if (!viewing) {
+        const remove = iconButton('remove', 'Remove image', () => removeImage(path));
+        remove.classList.add('remove');
+        frame.append(remove);
+      }
+    }
+
+    async function saveImages(images) {
+      await save(images);
+      owner.images = images;
+      if (changed) changed();
+    }
+
+    function removeImage(path) {
+      const problem = keepLast && owner.images.length === 1 && keepLast();
+      if (problem) {
+        errorLine.textContent = problem;
+        return;
+      }
+      if (!confirm('Remove this image?')) return;
+      attempt(frame, errorLine, async () => {
+        await saveImages(owner.images.filter((other) => other !== path));
+        pictures.remove([path]);
+        draw();
+      });
+    }
+
+    draw();
+    const nodes = { frame, messages: [status, errorLine] };
+    if (viewing) return { ...nodes, tools: [], add: null };
+
+    const tools = el('span', { className: 'note-tools' });
+    let busy = false;
+    const add = async (getFiles) => {
+      if (busy) return;
+      busy = true;
+      await attempt(tools, errorLine, async () => {
+        for (const file of await getFiles()) {
+          if (owner.images.length >= MAX_IMAGES) throw new Error(`You can add up to ${MAX_IMAGES} images here.`);
+          status.textContent = 'Adding image...';
+          const path = await pictures.upload(await pictures.shrink(file));
+          try {
+            await saveImages([...owner.images, path]);
+          } catch (error) {
+            pictures.remove([path]);
+            throw error;
+          }
+          shown = owner.images.length - 1;
+          draw();
+        }
+      });
+      status.textContent = '';
+      busy = false;
+    };
+    const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    picker.addEventListener('change', async () => {
+      const files = [...picker.files];
+      picker.value = '';
+      await add(() => files);
+    });
+    tools.append(picker, iconButton('addImage', 'Add image', () => picker.click()),
+      ...(pictures.canReadClipboard
+        ? [iconButton('paste', 'Paste image', () => add(pictures.fromClipboard))] : []));
+    return { ...nodes, tools: [tools], add };
+  }
+
   // The panel on the right with a detail's longer note and its images.
-  function sidePanel() {
+  // `pasteOnPage` takes a pasted image while the panel is closed.
+  function sidePanel(pasteOnPage) {
     const node = el('aside', { className: 'side-panel', hidden: true });
     node.setAttribute('aria-label', 'More about this detail');
     const noteArea = el('div');
@@ -503,7 +651,7 @@ window.nursingNotes = (function () {
       noteArea.replaceChildren();
       if (viewing && !note.long_note) return;
       noteArea.append(el('h4', { textContent: 'Longer note' }));
-      if (note.long_note) noteArea.append(el('p', { className: 'long-text', textContent: note.long_note }));
+      if (note.long_note) noteArea.append(el('p', { className: 'long-text' }, ...withBold(note.long_note)));
       if (!viewing) noteArea.append(button(note.long_note ? 'Edit longer note' : 'Add longer note', 'button quiet', () => writeNote(true)));
     }
 
@@ -513,7 +661,7 @@ window.nursingNotes = (function () {
       text.setAttribute('aria-label', 'Longer note');
       text.dataset.original = text.value;
       const errorLine = errorText();
-      const form = el('form', { className: 'note-form' }, text, errorLine,
+      const form = el('form', { className: 'note-form' }, boldButton(text), text, errorLine,
         el('div', { className: 'actions' },
           el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
           button('Cancel', 'button quiet', readNote)));
@@ -532,105 +680,18 @@ window.nursingNotes = (function () {
       if (focus) text.focus();
     }
 
-    // ---- Images. These save right away, without a Save button. ----
-
     // Fills the image space and returns the small buttons for adding one.
     function showImages() {
       const { note, refresh } = current;
-      const status = el('p', { className: 'nothing' });
-      status.setAttribute('role', 'status');
-      const errorLine = errorText();
-      const frame = el('div', { className: 'image-frame' });
-      let shown = 0;
-
-      // One image at a time, with arrows at the sides when there are more.
-      function draw() {
-        const total = note.images.length;
-        frame.hidden = !total;
-        frame.replaceChildren();
-        if (!total) return;
-        shown = Math.min(shown, total - 1);
-        const path = note.images[shown];
-        const picture = button('', 'enlarge', () => pictures.enlarge(path));
-        picture.setAttribute('aria-label', 'Enlarge image');
-        picture.append(pictures.show(path));
-        const move = (step) => () => {
-          shown = (shown + step + total) % total;
-          draw();
-          frame.querySelector(step < 0 ? '.previous' : '.next').focus();
-        };
-        frame.append(picture);
-        if (total > 1) {
-          const previous = iconButton('previous', 'Previous image', move(-1));
-          const next = iconButton('next', 'Next image', move(1));
-          previous.classList.add('previous');
-          next.classList.add('next');
-          frame.append(previous, next, el('span', { className: 'image-count', textContent: `${shown + 1} / ${total}` }));
-        }
-        if (!viewing) {
-          const remove = iconButton('remove', 'Remove image', () => removeImage(path));
-          remove.classList.add('remove');
-          frame.append(remove);
-        }
-      }
-
-      async function saveImages(images) {
-        await run(db.from('medication_notes').update({ images }).eq('id', note.id).select('id').single());
-        note.images = images;
-        refresh();
-      }
-
-      function removeImage(path) {
-        if (!note.body && note.images.length === 1) {
-          errorLine.textContent = 'This detail has no text. Add some before removing its only image, or delete the detail.';
-          return;
-        }
-        if (!confirm('Remove this image?')) return;
-        attempt(imageArea, errorLine, async () => {
-          await saveImages(note.images.filter((other) => other !== path));
-          pictures.remove([path]);
-          draw();
+      const images = gallery(note,
+        (paths) => run(db.from('medication_notes').update({ images: paths }).eq('id', note.id).select('id').single()),
+        {
+          changed: refresh,
+          keepLast: () => !note.body && 'This detail has no text. Add some before removing its only image, or delete the detail.',
         });
-      }
-
-      imageArea.replaceChildren(frame, status, errorLine);
-      draw();
-      if (viewing) return [];
-
-      const tools = el('span', { className: 'note-tools' });
-      let busy = false;
-      addImages = async (getFiles) => {
-        if (busy) return;
-        busy = true;
-        await attempt(tools, errorLine, async () => {
-          for (const file of await getFiles()) {
-            if (note.images.length >= MAX_IMAGES) throw new Error(`A detail can have up to ${MAX_IMAGES} images.`);
-            status.textContent = 'Adding image...';
-            const path = await pictures.upload(await pictures.shrink(file));
-            try {
-              await saveImages([...note.images, path]);
-            } catch (error) {
-              pictures.remove([path]);
-              throw error;
-            }
-            shown = note.images.length - 1;
-            draw();
-          }
-        });
-        status.textContent = '';
-        busy = false;
-      };
-      const add = addImages;
-      const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
-      picker.addEventListener('change', async () => {
-        const files = [...picker.files];
-        picker.value = '';
-        await add(() => files);
-      });
-      tools.append(picker, iconButton('addImage', 'Add image', () => picker.click()),
-        ...(pictures.canReadClipboard
-          ? [iconButton('paste', 'Paste image', () => add(pictures.fromClipboard))] : []));
-      return [tools];
+      imageArea.replaceChildren(images.frame, ...images.messages);
+      addImages = images.add;
+      return images.tools;
     }
 
     node.addEventListener('keydown', (event) => {
@@ -660,12 +721,13 @@ window.nursingNotes = (function () {
       },
       // Ctrl+V anywhere on the page, unless another detail is being typed.
       paste(event) {
-        if (!addImages || !node.isConnected) return;
+        const add = addImages || pasteOnPage;
+        if (!add || !node.isConnected) return;
         if (event.target.closest?.('form, input, textarea') && !node.contains(event.target)) return;
         const files = pictures.fromPaste(event);
         if (!files.length) return;
         event.preventDefault();
-        addImages(() => files);
+        add(() => files);
       },
       // Keeps the panel's title right after its detail is edited.
       retitle(note) {
@@ -736,7 +798,7 @@ window.nursingNotes = (function () {
             iconButton('edit', 'Edit', edit),
             iconButton('remove', 'Delete', remove))]),
           text,
-          ...(note.long_note ? [el('div', { className: 'hover-note', textContent: note.long_note })] : []));
+          ...(note.long_note ? [el('div', { className: 'hover-note' }, ...withBold(note.long_note))] : []));
         line.querySelector('.hover-note')?.setAttribute('aria-hidden', 'true');
       }
 
@@ -842,18 +904,21 @@ window.nursingNotes = (function () {
 
   async function medPage(slug, id) {
     const [med, notes] = await Promise.all([
-      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred').eq('id', id).eq('classification', slug).maybeSingle()),
+      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred, images').eq('id', id).eq('classification', slug).maybeSingle()),
       run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
-    await pictures.prepare(notes.flatMap((note) => note.images));
+    await pictures.prepare([...(med?.images || []), ...notes.flatMap((note) => note.images)]);
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
     // A dose written before a medication was moved here still shows.
     // Someone who cannot edit only sees boxes that have something in them.
     const sections = SECTIONS.filter(([key]) => notes.some((note) => note.section === key)
       || (!viewing && !(key === 'dose' && slug === HERBAL)));
-    const panel = sidePanel();
+    const photos = gallery(med, (images) =>
+      run(db.from('medications').update({ images }).eq('id', id).select('id').single()));
+    photos.frame.classList.add('med-photo');
+    const panel = sidePanel(photos.add);
     openPanel = panel;
     const heading = el('div', { className: 'med-heading' });
     const errorLine = errorText();
@@ -863,7 +928,8 @@ window.nursingNotes = (function () {
         el('h2', {}, el('span', { textContent: med.name }), ...brandLine(med)),
         ...(viewing ? [] : [el('div', { className: 'note-tools' },
           iconButton('edit', 'Edit medication name', editHeading),
-          iconButton('remove', 'Delete medication', removeMed))]));
+          iconButton('remove', 'Delete medication', removeMed),
+          ...photos.tools)]));
     }
 
     function editHeading() {
@@ -906,7 +972,7 @@ window.nursingNotes = (function () {
       attempt(heading, errorLine, async () => {
         const { data: gone } = await db.from('medication_notes').select('images').eq('medication_id', id);
         await run(db.from('medications').delete().eq('id', id));
-        pictures.remove((gone || []).flatMap((each) => each.images));
+        pictures.remove([...med.images, ...(gone || []).flatMap((each) => each.images)]);
         detailPage.replaceChildren();
         location.replace('#/' + slug);
       });
@@ -995,7 +1061,7 @@ window.nursingNotes = (function () {
     if (!viewing) fillBrand(med, () => { if (!heading.querySelector('form')) showHeading(); });
 
     return [
-      trail, heading, errorLine, routeLine, routeError, noteLine, noteError,
+      trail, photos.frame, heading, errorLine, ...photos.messages, routeLine, routeError, noteLine, noteError,
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
       el('div', { className: 'med-layout' },

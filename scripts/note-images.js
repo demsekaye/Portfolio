@@ -87,7 +87,7 @@ window.noteImages = (function () {
   // An <img> that asks for a fresh link once if its link has expired.
   function show(path) {
     const img = document.createElement('img');
-    img.alt = 'Image in this detail';
+    img.alt = 'Saved image';
     img.decoding = 'async';
     if (links.has(path)) img.src = links.get(path);
     async function refresh() {
