@@ -217,10 +217,17 @@
 }
 
 .section-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
-  align-items: start;
+}
+
+.section-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .section-box {
@@ -886,9 +893,96 @@ mark {
   color: #fff;
 }
 
+/* All medications as a plain list. */
+.med-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.med-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid #E3EBF5;
+}
+
+.med-list a {
+  color: #1F3864;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.med-list a:hover .list-name {
+  text-decoration: underline;
+}
+
+.list-name {
+  text-transform: lowercase;
+}
+
+.med-list .brand {
+  display: inline;
+  margin: 0 0 0 6px;
+}
+
 .in-class {
-  display: block;
-  margin-top: 5px;
   color: #3D6FB4;
-  font-size: 12.5px;
+  font-size: 13px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.filter {
+  padding: 3px 10px;
+  border: 1px solid #5B8FD1;
+  border-radius: 12px;
+  background: #EAF2FB;
+  color: #1F3864;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.filter[aria-pressed="false"] {
+  border-color: #C9D6E8;
+  background: #fff;
+  color: #5F7391;
+  text-decoration: line-through;
+}
+
+.filters .link-button {
+  margin-left: 6px;
+  padding: 2px 0;
+  font-size: 14px;
+}
+
+.route-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.route-note-input {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.med-page .routes .route-note-input input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 460px;
 }
