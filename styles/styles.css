@@ -210,30 +210,33 @@
 }
 
 .source-key span {
-  padding-left: 8px;
+  padding: 1px 8px;
+  border-radius: 4px;
 }
 
 .section-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 16px;
+  gap: 10px;
   align-items: start;
 }
 
 .section-box {
-  padding: 18px 14px 14px;
+  padding: 16px 12px 12px;
   border: 2px solid #1F3864;
   border-radius: 6px;
   box-shadow: inset 0 8px 0 #5B8FD1;
 }
 
 .section-box h3 {
-  margin: 4px 0 12px;
+  margin: 4px 0 8px;
 }
 
 .note {
-  margin: 0 0 10px;
-  padding: 6px 10px;
+  position: relative;
+  margin: 0 0 3px;
+  padding: 3px 8px;
+  border-radius: 4px;
 }
 
 .note p {
@@ -242,21 +245,46 @@
   overflow-wrap: anywhere;
 }
 
-.note .error {
-  margin: 0;
+.note.can-open p {
+  cursor: pointer;
 }
 
-/* Small icons in the corner, so the note text can wrap around them. */
+.note.selected {
+  outline: 2px solid #5B8FD1;
+}
+
+.subnotes {
+  margin-left: 16px;
+}
+
+.section-box .button.quiet {
+  margin-top: 6px;
+}
+
+.section-box .error,
+.side-panel .error {
+  margin: 4px 0;
+}
+
+.section-box .error:empty,
+.side-panel .error:empty {
+  display: none;
+}
+
+/* Small icons in the corner of each detail. */
 .note-tools {
-  float: right;
   display: flex;
-  margin: -3px -6px 0 6px;
+}
+
+.note .note-tools {
+  float: right;
+  margin: -2px -5px 0 4px;
 }
 
 .icon-button {
-  width: 26px;
-  height: 26px;
-  padding: 5px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -270,7 +298,7 @@
   color: #1F3864;
 }
 
-.icon-button svg {
+.icon {
   display: block;
   width: 16px;
   height: 16px;
@@ -279,6 +307,145 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.long-mark {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  vertical-align: -1px;
+  color: #5F7391;
+}
+
+/* With a mouse, the icons take no room and appear on hover. */
+@media (hover: hover) {
+  .note .note-tools {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    float: none;
+    margin: 0;
+    border-radius: 6px;
+    background: #fff;
+    opacity: 0;
+  }
+
+  .note:hover .note-tools,
+  .note .note-tools:focus-within {
+    opacity: 1;
+  }
+}
+
+/* The longer note, previewed under a detail while the mouse is on it. */
+.hover-note {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid #1F3864;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(31 56 100 / 20%);
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .note:hover .hover-note {
+    visibility: visible;
+    transition: visibility 0s 0.3s;
+  }
+
+  .note.selected .hover-note,
+  .note:has(.note-tools:hover) .hover-note {
+    visibility: hidden;
+  }
+}
+
+/* The panel on the right with the full longer note. */
+.med-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.med-layout .section-grid {
+  flex: 1;
+  min-width: 0;
+}
+
+.med-page:has(.side-panel:not([hidden])) {
+  max-width: 1360px;
+}
+
+.side-panel {
+  position: sticky;
+  top: 12px;
+  flex: 0 0 340px;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  padding: 14px;
+  overflow-y: auto;
+  border: 2px solid #1F3864;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.side-panel h3 {
+  margin: 6px 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.side-panel .note-form textarea {
+  min-height: 240px;
+  margin-bottom: 10px;
+}
+
+.panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-label {
+  color: #5F7391;
+  font-size: 14px;
+}
+
+.long-text {
+  margin: 0 0 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* No room on the right on a phone, so the panel slides over the bottom. */
+@media (max-width: 760px) {
+  .side-panel {
+    position: fixed;
+    z-index: 10;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 65dvh;
+    border-width: 2px 0 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -4px 18px rgb(31 56 100 / 25%);
+  }
+
+  .med-page:has(.side-panel:not([hidden])) {
+    padding-bottom: 65dvh;
+  }
 }
 
 .nothing {
@@ -374,20 +541,18 @@ h2 .brand {
   transform: translateX(16px);
 }
 
-/* The quiet difference between sources: a thin side line and a faint tint. */
-.from-uworld {
-  border-left: 3px solid #5B8FD1;
-}
-
+/* The quiet difference between sources: a faint tint, plus a thin line for ATI. */
 .from-ati {
   border-left: 3px solid #D9A441;
 }
 
-.note.from-uworld {
-  background: #F5F9FE;
+.note.from-uworld,
+.source-key .from-uworld {
+  background: #EDF4FC;
 }
 
-.note.from-ati {
+.note.from-ati,
+.source-key .from-ati {
   background: #FDF9F0;
 }
 

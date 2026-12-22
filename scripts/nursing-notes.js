@@ -12,6 +12,7 @@ window.nursingNotes = (function () {
     ['dose', 'Dose'],
   ];
   const SOURCES = [['uworld', 'UWorld'], ['ati', 'ATI']];
+  const NOTE_FIELDS = 'id, parent_id, section, source, body, long_note';
 
   const classesPage = document.getElementById('page-classes');
   const detailPage = document.getElementById('page-detail');
@@ -44,19 +45,27 @@ window.nursingNotes = (function () {
   const ICONS = {
     edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
     remove: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+    add: 'M12 5v14M5 12h14',
+    close: 'M6 6l12 12M18 6L6 18',
+    long: 'M4 6h16M4 12h16M4 18h9',
   };
 
-  function iconButton(icon, label, onClick) {
-    const node = button('', 'icon-button', onClick);
-    node.title = label;
-    node.setAttribute('aria-label', label);
+  function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'icon');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', ICONS[icon]);
+    path.setAttribute('d', ICONS[name]);
     svg.append(path);
-    node.append(svg);
+    return svg;
+  }
+
+  function iconButton(name, label, onClick) {
+    const node = button('', 'icon-button', onClick);
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    node.append(icon(name));
     return node;
   }
 
@@ -161,14 +170,13 @@ window.nursingNotes = (function () {
 
   // ---- One medication ----
 
-  // The box for adding a note, or editing one when `note` is given.
-  function noteForm(note, onSave, onCancel) {
-    const chosen = note ? note.source : 'uworld';
+  // The box for adding a detail, or editing one when `note` is given.
+  function noteForm(note, source, onSave, onCancel) {
     const group = 'source-' + Math.random().toString(36).slice(2);
     const choice = el('fieldset', { className: 'source-choice' }, el('legend', { className: 'sr-only', textContent: 'Source' }));
     SOURCES.forEach(([value, label]) => {
       choice.append(el('label', { className: value },
-        el('input', { type: 'radio', name: group, value, checked: value === chosen }), label));
+        el('input', { type: 'radio', name: group, value, checked: value === source }), label));
     });
     const text = el('textarea', { maxLength: 10000, required: true, value: note ? note.body : '' });
     text.setAttribute('aria-label', 'Details');
@@ -187,44 +195,187 @@ window.nursingNotes = (function () {
     return form;
   }
 
-  function sectionBox(medId, section, label, notes) {
+  // The panel on the right that shows a detail's longer note.
+  function sidePanel() {
+    const node = el('aside', { className: 'side-panel', hidden: true });
+    node.setAttribute('aria-label', 'Longer note');
+    let current = null;
+
+    function okToLeave() {
+      return !hasUnsavedText(node) || confirm('Leave without saving your note?');
+    }
+
+    function close() {
+      if (current) current.line.classList.remove('selected');
+      current = null;
+      node.hidden = true;
+      node.replaceChildren();
+    }
+
+    function draw(...content) {
+      const { note, label } = current;
+      node.replaceChildren(
+        el('div', { className: 'panel-top' },
+          el('span', { className: 'panel-label', textContent: label }),
+          iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
+        el('h3', { textContent: note.body }),
+        ...content);
+    }
+
+    function read() {
+      draw(el('p', { className: 'long-text', textContent: current.note.long_note }),
+        ...(viewing ? [] : [button('Edit longer note', 'button quiet', write)]));
+    }
+
+    function write() {
+      const { note, refresh } = current;
+      const text = el('textarea', { maxLength: 20000, value: note.long_note || '', placeholder: 'Write a longer note' });
+      text.setAttribute('aria-label', 'Longer note');
+      text.dataset.original = text.value;
+      const errorLine = errorText();
+      const form = el('form', { className: 'note-form' }, text, errorLine,
+        el('div', { className: 'actions' },
+          el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
+          button('Cancel', 'button quiet', () => (note.long_note ? read() : close()))));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        // Saving an empty box removes the longer note.
+        const long_note = text.value.trim() || null;
+        attempt(form, errorLine, async () => {
+          await run(db.from('medication_notes').update({ long_note }).eq('id', note.id).select('id').single());
+          note.long_note = long_note;
+          refresh();
+          if (current?.note !== note) return;
+          if (long_note) read();
+          else close();
+        });
+      });
+      draw(form);
+      text.focus();
+    }
+
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && okToLeave()) close();
+    });
+
+    return {
+      node,
+      open(note, line, label, refresh) {
+        if (current?.note === note) return;
+        if (!okToLeave()) return;
+        close();
+        current = { note, line, label, refresh };
+        line.classList.add('selected');
+        node.hidden = false;
+        if (note.long_note) read();
+        else write();
+        // The boxes may have moved to make room, so keep this one in sight.
+        line.scrollIntoView({ block: 'nearest' });
+      },
+      // Keeps the panel's title right after its detail is edited.
+      retitle(note) {
+        if (current?.note === note) node.querySelector('h3').textContent = note.body;
+      },
+      closeIf(isGone) {
+        if (current && isGone(current.note)) close();
+      },
+    };
+  }
+
+  function sectionBox(medId, section, label, notes, panel) {
     const box = el('section', { className: 'section-box' }, el('h3', { textContent: label }));
     const list = el('div');
     const footer = el('div');
 
+    function save(values) {
+      return run(db.from('medication_notes')
+        .insert({ medication_id: medId, section, ...values }).select(NOTE_FIELDS).single());
+    }
+
+    // One detail with its subdetails under it. Subdetails do not nest further.
     function noteRow(note) {
-      const row = el('div', { className: 'note from-' + note.source });
-      const sourceName = SOURCES.find(([value]) => value === note.source)[1];
+      const isSub = Boolean(note.parent_id);
+      const line = el('div');
       const errorLine = errorText();
+      const subs = el('div', { className: 'subnotes' });
+      const subForm = el('div', { className: 'subnotes' });
+      const row = el('div', {}, line, errorLine, subs, subForm);
 
       function view() {
-        row.replaceChildren(
+        const selected = line.classList.contains('selected');
+        const canOpen = Boolean(note.long_note) || !viewing;
+        const open = () => panel.open(note, line, label, view);
+        const sourceName = SOURCES.find(([value]) => value === note.source)[1];
+
+        const text = el('p', {}, el('span', { className: 'sr-only', textContent: `From ${sourceName}: ` }), note.body);
+        if (note.long_note) {
+          const mark = icon('long');
+          mark.classList.add('long-mark');
+          text.append(' ', mark, el('span', { className: 'sr-only', textContent: ' Has a longer note.' }));
+        }
+        if (canOpen) {
+          text.tabIndex = 0;
+          text.setAttribute('role', 'button');
+          text.addEventListener('click', () => {
+            // Dragging to select text should not open the panel.
+            if (getSelection().isCollapsed) open();
+          });
+          text.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            open();
+          });
+        }
+
+        line.className = `note from-${note.source}`;
+        line.classList.toggle('can-open', canOpen);
+        line.classList.toggle('selected', selected);
+        line.replaceChildren(
           ...(viewing ? [] : [el('div', { className: 'note-tools' },
-            iconButton('edit', 'Edit note', edit),
-            iconButton('remove', 'Delete note', remove))]),
-          el('span', { className: 'sr-only', textContent: 'From ' + sourceName + ': ' }),
-          el('p', { textContent: note.body }),
-          errorLine);
+            ...(isSub ? [] : [iconButton('add', 'Add subdetail', addSub)]),
+            iconButton('edit', 'Edit', edit),
+            iconButton('remove', 'Delete', remove))]),
+          text,
+          ...(note.long_note ? [el('div', { className: 'hover-note', textContent: note.long_note })] : []));
+        line.querySelector('.hover-note')?.setAttribute('aria-hidden', 'true');
       }
 
       function edit() {
-        const form = noteForm(note, async (changes) => {
-          const saved = await run(db.from('medication_notes').update(changes).eq('id', note.id).select('id, section, source, body').single());
-          row.replaceWith(noteRow(saved));
+        const form = noteForm(note, note.source, async (changes) => {
+          Object.assign(note, await run(db.from('medication_notes').update(changes).eq('id', note.id).select(NOTE_FIELDS).single()));
+          view();
+          panel.retitle(note);
         }, view);
-        row.replaceChildren(form);
+        line.className = line.classList.contains('selected') ? 'selected' : '';
+        line.replaceChildren(form);
         form.querySelector('textarea').focus();
       }
 
       function remove() {
-        if (!confirm('Delete this note?')) return;
-        attempt(row, errorLine, async () => {
+        const question = subs.childElementCount ? 'Delete this detail and its subdetails?' : 'Delete this detail?';
+        if (!confirm(question)) return;
+        attempt(line, errorLine, async () => {
           await run(db.from('medication_notes').delete().eq('id', note.id));
+          panel.closeIf((open) => open.id === note.id || open.parent_id === note.id);
           row.remove();
         });
       }
 
+      function addSub() {
+        if (subForm.childElementCount) {
+          subForm.querySelector('textarea').focus();
+          return;
+        }
+        const form = noteForm(null, note.source, async (values) => {
+          subs.append(noteRow(await save({ parent_id: note.id, ...values })));
+          subForm.replaceChildren();
+        }, () => subForm.replaceChildren());
+        subForm.append(form);
+        form.querySelector('textarea').focus();
+      }
+
       view();
+      notes.filter((other) => other.parent_id === note.id).forEach((sub) => subs.append(noteRow(sub)));
       return row;
     }
 
@@ -235,11 +386,8 @@ window.nursingNotes = (function () {
     }
 
     function showForm() {
-      const form = noteForm(null, async (values) => {
-        const saved = await run(db.from('medication_notes')
-          .insert({ medication_id: medId, section, ...values })
-          .select('id, section, source, body').single());
-        list.append(noteRow(saved));
+      const form = noteForm(null, 'uworld', async (values) => {
+        list.append(noteRow(await save(values)));
         showAddButton();
         footer.querySelector('button').focus();
       }, showAddButton);
@@ -247,7 +395,7 @@ window.nursingNotes = (function () {
       form.querySelector('textarea').focus();
     }
 
-    notes.forEach((note) => list.append(noteRow(note)));
+    notes.filter((note) => !note.parent_id).forEach((note) => list.append(noteRow(note)));
     if (!viewing) showAddButton();
     else if (!notes.length) footer.append(el('p', { className: 'nothing', textContent: 'No notes yet.' }));
     box.append(list, footer);
@@ -257,11 +405,12 @@ window.nursingNotes = (function () {
   async function medPage(slug, id) {
     const [med, notes] = await Promise.all([
       run(db.from('medications').select('id, name, brand').eq('id', id).eq('classification', slug).maybeSingle()),
-      run(db.from('medication_notes').select('id, section, source, body').eq('medication_id', id).order('created_at')),
+      run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
+    const panel = sidePanel();
     const heading = el('div', { className: 'med-heading' });
     const errorLine = errorText();
 
@@ -315,15 +464,17 @@ window.nursingNotes = (function () {
       trail, heading, errorLine,
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
-      el('div', { className: 'section-grid' }, ...SECTIONS.map(([key, label]) =>
-        sectionBox(id, key, label, notes.filter((note) => note.section === key)))),
+      el('div', { className: 'med-layout' },
+        el('div', { className: 'section-grid' }, ...SECTIONS.map(([key, label]) =>
+          sectionBox(id, key, label, notes.filter((note) => note.section === key), panel))),
+        panel.node),
     ];
   }
 
   // ---- Moving between pages ----
 
-  function hasUnsavedText() {
-    return [...detailPage.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original);
+  function hasUnsavedText(area = detailPage) {
+    return [...area.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original);
   }
 
   async function render() {
