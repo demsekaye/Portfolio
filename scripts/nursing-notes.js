@@ -1,6 +1,7 @@
 // Medications and notes for the Nursing page.
 // Addresses: "#/" lists classifications, "#/<classification>" lists its
-// medications, and "#/<classification>/<medication id>" shows one medication.
+// medications, "#/<classification>/<medication id>" shows one medication, and
+// "#/vocabulary" lists saved words.
 window.nursingNotes = (function () {
   const SECTIONS = [
     ['mechanism_of_action', 'Mechanism of Action'],
@@ -363,7 +364,8 @@ window.nursingNotes = (function () {
     } else {
       classTools.append(errorLine);
     }
-    const choices = el('div', { className: 'view-choices' }, ...views);
+    const choices = el('div', { className: 'view-choices' }, ...views,
+      el('a', { className: 'view-choice', href: '#/vocabulary', textContent: 'Vocabulary' }));
     choices.setAttribute('role', 'group');
     choices.setAttribute('aria-label', 'Show');
     classTools.append(el('div', { className: 'find-med' }, searchBox, choices), filters, empty, list);
@@ -1097,6 +1099,108 @@ window.nursingNotes = (function () {
     ];
   }
 
+  // ---- Vocabulary ----
+
+  async function loadVocabulary() {
+    const list = await run(db.from('vocabulary').select('id, term, definition'));
+    list.sort((a, b) => a.term.localeCompare(b.term));
+    window.vocabularyMarks.use(list);
+    return list;
+  }
+
+  function wordForm(word, onSave, onCancel) {
+    const term = el('input', { type: 'text', value: word?.term || '', placeholder: 'Word', maxLength: 100, minLength: 2, required: true });
+    term.setAttribute('aria-label', 'Word');
+    const definition = el('textarea', { value: word?.definition || '', placeholder: 'Definition', maxLength: 2000, required: true });
+    definition.setAttribute('aria-label', 'Definition');
+    definition.dataset.original = definition.value;
+    const errorLine = errorText();
+    const form = el('form', { className: 'word-form' }, term, definition, errorLine,
+      el('div', { className: 'actions' },
+        el('button', { type: 'submit', className: 'button', textContent: word ? 'Save' : 'Add word' }),
+        ...(onCancel ? [button('Cancel', 'button quiet', onCancel)] : [])));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const values = { term: term.value.trim(), definition: definition.value.trim() };
+      if (!values.term || !values.definition) return;
+      attempt(form, errorLine, async () => {
+        try {
+          await onSave(values);
+        } catch (error) {
+          if (error.code === '23505') throw new Error(`"${values.term}" is already in your vocabulary.`);
+          throw error;
+        }
+        if (!word) {
+          form.reset();
+          term.focus();
+        }
+      });
+    });
+    return form;
+  }
+
+  async function vocabularyPage() {
+    let list = await loadVocabulary();
+    const rows = el('dl', { className: 'words' });
+    const empty = el('p', { className: 'nothing' });
+    const searchBox = el('input', { type: 'search', placeholder: 'Search vocabulary' });
+    searchBox.setAttribute('aria-label', 'Search vocabulary');
+    searchBox.addEventListener('input', draw);
+
+    async function refresh() {
+      list = await loadVocabulary();
+      draw();
+    }
+
+    function wordRow(word) {
+      const row = el('div', { className: 'word' });
+      const errorLine = errorText();
+      function read() {
+        row.replaceChildren(
+          ...(viewing ? [] : [el('div', { className: 'note-tools' },
+            iconButton('edit', `Edit ${word.term}`, () => {
+              const form = wordForm(word, async (values) => {
+                await run(db.from('vocabulary').update(values).eq('id', word.id).select('id').single());
+                await refresh();
+              }, read);
+              row.replaceChildren(form);
+              form.querySelector('textarea').focus();
+            }),
+            iconButton('remove', `Delete ${word.term}`, () => {
+              if (!confirm(`Delete "${word.term}" from your vocabulary?`)) return;
+              attempt(row, errorLine, async () => {
+                await run(db.from('vocabulary').delete().eq('id', word.id));
+                await refresh();
+              });
+            }))]),
+          el('dt', { textContent: word.term }), el('dd', { textContent: word.definition }), errorLine);
+      }
+      read();
+      return row;
+    }
+
+    function draw() {
+      const words = searchBox.value.trim().toLowerCase();
+      const matches = list.filter((word) => `${word.term} ${word.definition}`.toLowerCase().includes(words));
+      rows.replaceChildren(...matches.map(wordRow));
+      empty.textContent = '';
+      if (!list.length) empty.textContent = 'No words yet.';
+      else if (!matches.length) empty.textContent = 'No words match.';
+    }
+
+    draw();
+    return [
+      crumbs(['Medication Classifications', '#/']),
+      el('h2', { textContent: 'Vocabulary' }),
+      ...(viewing ? [] : [wordForm(null, async (values) => {
+        await run(db.from('vocabulary').insert(values).select('id').single());
+        searchBox.value = '';
+        await refresh();
+      })]),
+      el('div', { className: 'find-med' }, searchBox), empty, rows,
+    ];
+  }
+
   // ---- Moving between pages ----
 
   function hasUnsavedText(area = detailPage) {
@@ -1113,7 +1217,8 @@ window.nursingNotes = (function () {
     shownHash = location.hash;
     const thisRender = ++renderCount;
     const [slug, id] = location.hash.replace(/^#\/?/, '').split('/');
-    const isClass = Object.hasOwn(classNames, slug);
+    const isVocabulary = slug === 'vocabulary';
+    const isClass = isVocabulary || Object.hasOwn(classNames, slug);
 
     classesPage.hidden = isClass;
     detailPage.hidden = !isClass;
@@ -1128,7 +1233,8 @@ window.nursingNotes = (function () {
     detailPage.append(el('p', { textContent: 'Loading...' }));
     let content;
     try {
-      content = await (id ? medPage(slug, id) : classPage(slug));
+      if (isVocabulary) content = await vocabularyPage();
+      else content = await (id ? medPage(slug, id) : classPage(slug));
     } catch (error) {
       const line = errorText();
       line.textContent = friendly(error);
@@ -1163,12 +1269,16 @@ window.nursingNotes = (function () {
       db = client;
       userId = id;
       pictures.start(client, id);
+      window.vocabularyMarks.watch(detailPage);
+      // Notes still work without underlines, so a failure here stays quiet.
+      loadVocabulary().catch(() => {});
       shownHash = null;
       render();
     },
     stop() {
       userId = null;
       pictures.stop();
+      window.vocabularyMarks.use([]);
       viewing = false;
       viewSwitch.checked = false;
       shownHash = null;

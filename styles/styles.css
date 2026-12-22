@@ -876,11 +876,15 @@ mark {
   background: #fff;
   color: #1F3864;
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.view-choice:first-child {
+.view-choice:not(:last-child) {
   border-right: 0;
+}
+
+.view-choice:first-child {
   border-radius: 6px 0 0 6px;
 }
 
@@ -1081,4 +1085,72 @@ mark {
     visibility: visible;
     transition: visibility 0s 0.15s;
   }
+}
+
+/* Vocabulary words in notes, and their definitions on hover. */
+.term {
+  text-decoration: underline dotted #3D6FB4 2px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.term-pop {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #1F3864;
+  box-shadow: 0 4px 14px rgb(31 56 100 / 30%);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.note:has(.term:hover) .hover-note {
+  visibility: hidden;
+}
+
+.word-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.word-form textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.word-form .error {
+  margin: 0;
+}
+
+.words {
+  margin: 0;
+}
+
+.word {
+  padding: 8px 0;
+  border-bottom: 1px solid #E3EBF5;
+}
+
+.word .note-tools {
+  float: right;
+}
+
+.word dt {
+  color: #1F3864;
+  font-weight: bold;
+}
+
+.word dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
