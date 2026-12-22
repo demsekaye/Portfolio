@@ -48,6 +48,7 @@
 }
 
 .med-box {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -166,6 +167,7 @@
 }
 
 .med-page input,
+.med-page select,
 .med-page textarea {
   box-sizing: border-box;
   padding: 10px;
@@ -263,64 +265,75 @@
   font-size: 13.5px;
 }
 
-/* Images in the side panel. */
-.thumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.thumbs:empty {
-  display: none;
-}
-
 .side-panel h4 {
   margin: 0 0 6px;
   color: #1F3864;
 }
 
-.image-area:not(:empty) {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid #C9D6E8;
-}
-
-.image-area .thumbs {
-  margin-bottom: 10px;
-}
-
-.thumb {
+/* One image at a time, with the arrows on top of its sides. */
+.image-frame {
   position: relative;
-  max-width: 100%;
+  margin-bottom: 14px;
+  border: 1px solid #C9D6E8;
+  border-radius: 4px;
+  background: #F7FAFD;
 }
 
 .enlarge {
   display: block;
-  max-width: 100%;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
   cursor: zoom-in;
 }
 
-.thumb img {
+.enlarge img {
   display: block;
-  box-sizing: border-box;
-  min-width: 40px;
-  min-height: 40px;
+  min-height: 60px;
   max-width: 100%;
-  max-height: 220px;
-  border: 1px solid #B4C2D6;
-  border-radius: 4px;
-  background: #fff;
+  max-height: 260px;
+  margin: 0 auto;
 }
 
-.thumb .icon-button {
+.image-frame .icon-button {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  background: #fff;
+  background: rgb(255 255 255 / 85%);
   box-shadow: 0 0 0 1px #B4C2D6;
+}
+
+.image-frame .previous,
+.image-frame .next {
+  top: 50%;
+  width: 28px;
+  height: 36px;
+  padding: 6px;
+  transform: translateY(-50%);
+}
+
+.image-frame .previous {
+  left: 4px;
+}
+
+.image-frame .next {
+  right: 4px;
+}
+
+.image-frame .remove {
+  top: 4px;
+  right: 4px;
+}
+
+.image-count {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 85%);
+  color: #1F3864;
+  font-size: 12px;
+  transform: translateX(-50%);
 }
 
 .image-viewer {
@@ -353,8 +366,7 @@
   margin: 4px 0;
 }
 
-.section-box .error:empty,
-.side-panel .error:empty {
+.med-page .error:empty {
   display: none;
 }
 
@@ -500,10 +512,10 @@
 .panel-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 
 .panel-label {
+  flex: 1;
   color: #5F7391;
   font-size: 14px;
 }
@@ -697,4 +709,79 @@ h2 .brand {
 
 .crumbs {
   margin-top: 8px;
+}
+
+/* How many medications a classification has. */
+.count {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  min-width: 20px;
+  padding: 1px 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #DCE8F6;
+  color: #1F3864;
+  font-size: 13px;
+}
+
+.add-med select {
+  flex: 0 1 250px;
+  min-width: 0;
+  background: #fff;
+  color: inherit;
+}
+
+#class-tools .add-med {
+  margin-bottom: 8px;
+}
+
+#class-tools p {
+  margin: 0;
+}
+
+.added a {
+  color: #1F3864;
+}
+
+/* How a medication can be given. */
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -10px 0 14px;
+}
+
+.route {
+  padding: 1px 9px;
+  border: 1px solid #5B8FD1;
+  border-radius: 12px;
+  background: #fff;
+  color: #1F3864;
+  font: inherit;
+  font-size: 14px;
+}
+
+button.route {
+  padding: 3px 10px;
+  border-color: #B4C2D6;
+  cursor: pointer;
+}
+
+button.route[aria-pressed="true"] {
+  border-color: #1F3864;
+  background: #1F3864;
+  color: #fff;
+}
+
+.routes .link-button {
+  padding: 2px 0;
+  font-size: 14px;
+}
+
+.med-page .routes input {
+  width: 90px;
+  padding: 3px 8px;
+  border-width: 1px;
 }

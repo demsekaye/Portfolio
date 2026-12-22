@@ -14,6 +14,7 @@ window.nursingNotes = (function () {
   const SOURCES = [['uworld', 'UWorld'], ['ati', 'ATI']];
   const NOTE_FIELDS = 'id, parent_id, section, source, body, long_note, images';
   const MAX_IMAGES = 12;
+  const ROUTES = ['PO', 'IV', 'IM', 'SubQ', 'SL', 'Buccal', 'PR', 'Topical', 'Transdermal', 'Inhaled', 'Intranasal', 'Ophthalmic', 'Otic', 'Vaginal'];
 
   const classesPage = document.getElementById('page-classes');
   const detailPage = document.getElementById('page-detail');
@@ -51,6 +52,10 @@ window.nursingNotes = (function () {
     add: 'M12 5v14M5 12h14',
     close: 'M6 6l12 12M18 6L6 18',
     long: 'M4 6h16M4 12h16M4 18h9',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
+    addImage: 'M13 5H4v14h16v-8M4 16l5-5 4 4 2-2 5 4M18 3v6M15 6h6',
+    paste: 'M9 4h6v4H9zM9 6H5v15h14V6h-4M9 13h6M9 17h4',
     image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
   };
 
@@ -122,12 +127,99 @@ window.nursingNotes = (function () {
   // Looks up the brand for a medication that never had one looked up.
   async function fillBrand(med, onFound) {
     if (med.brand !== null) return;
-    const brand = await window.findBrandNames(med.name);
+    const brand = await window.medicationLookup.brands(med.name);
     if (brand === null) return;
     const { error } = await db.from('medications').update({ brand }).eq('id', med.id).is('brand', null);
     if (error) return;
     med.brand = brand;
     onFound();
+  }
+
+  async function addMedication(classification, name) {
+    const brand = await window.medicationLookup.brands(name);
+    return run(db.from('medications').insert({ classification, name, brand }).select('id, name, brand').single());
+  }
+
+  // ---- All classifications ----
+
+  const classTools = document.getElementById('class-tools');
+
+  function showCounts(meds) {
+    const counts = {};
+    meds.forEach((med) => { counts[med.classification] = (counts[med.classification] || 0) + 1; });
+    classesPage.querySelectorAll('.med-box').forEach((box) => {
+      box.querySelector('.count')?.remove();
+      const count = counts[box.getAttribute('href').slice(2)];
+      if (!count) return;
+      const badge = el('span', { className: 'count', textContent: count });
+      badge.append(el('span', { className: 'sr-only', textContent: count === 1 ? ' medication' : ' medications' }));
+      box.append(badge);
+    });
+  }
+
+  function classChoice(first) {
+    return el('select', {},
+      ...(first ? [el('option', { value: '', textContent: first })] : []),
+      ...[...classesPage.querySelectorAll('section')].map((group) => {
+        const options = el('optgroup', { label: group.querySelector('h3').textContent });
+        group.querySelectorAll('.med-box').forEach((box) => {
+          const slug = box.getAttribute('href').slice(2);
+          options.append(el('option', { value: slug, textContent: classNames[slug] }));
+        });
+        return options;
+      }));
+  }
+
+  async function allClassesPage(isCurrent) {
+    const reload = async () => {
+      const meds = await run(db.from('medications').select('classification'));
+      if (isCurrent()) showCounts(meds);
+    };
+    classTools.replaceChildren();
+    const errorLine = errorText();
+    if (!viewing) {
+      const input = el('input', { type: 'text', placeholder: 'Medication name', maxLength: 120, required: true });
+      input.setAttribute('aria-label', 'Medication name');
+      const choice = classChoice('Classification: automatic');
+      choice.setAttribute('aria-label', 'Classification');
+      const status = el('p', { className: 'added' });
+      status.setAttribute('role', 'status');
+      const form = el('form', { className: 'add-med' }, input, choice,
+        el('button', { type: 'submit', className: 'button', textContent: 'Add medication' }));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = input.value.trim();
+        if (!name) return;
+        status.replaceChildren();
+        attempt(form, errorLine, async () => {
+          const slug = choice.value || await window.medicationLookup.classification(name);
+          if (!slug) {
+            choice.focus();
+            throw new Error(`I'm not sure where ${name} belongs. Choose its classification, then add it.`);
+          }
+          let med;
+          try {
+            med = await addMedication(slug, name);
+          } catch (error) {
+            if (error.code === '23505') throw new Error(`${name} is already in ${classNames[slug]}.`);
+            throw error;
+          }
+          status.append('Added ', el('a', { href: `#/${slug}/${med.id}`, textContent: med.name }), ` to ${classNames[slug]}.`);
+          input.value = '';
+          choice.value = '';
+          input.focus();
+          await reload();
+        });
+      });
+      classTools.append(form, errorLine, status);
+    } else {
+      classTools.append(errorLine);
+    }
+    try {
+      await reload();
+    } catch (error) {
+      errorLine.textContent = friendly(error);
+    }
   }
 
   // ---- One classification ----
@@ -155,8 +247,7 @@ window.nursingNotes = (function () {
       const name = input.value.trim();
       if (!name) return;
       attempt(form, errorLine, async () => {
-        const brand = await window.findBrandNames(name);
-        meds.push(await run(db.from('medications').insert({ classification: slug, name, brand }).select('id, name, brand').single()));
+        meds.push(await addMedication(slug, name));
         input.value = '';
         draw();
         input.focus();
@@ -261,30 +352,50 @@ window.nursingNotes = (function () {
 
     // ---- Images. These save right away, without a Save button. ----
 
+    // Fills the image space and returns the small buttons for adding one.
     function showImages() {
       const { note, refresh } = current;
-      imageArea.replaceChildren();
-      if (viewing && !note.images.length) return;
-      const thumbs = el('div', { className: 'thumbs' });
       const status = el('p', { className: 'nothing' });
       status.setAttribute('role', 'status');
       const errorLine = errorText();
+      const frame = el('div', { className: 'image-frame' });
+      let shown = 0;
+
+      // One image at a time, with arrows at the sides when there are more.
+      function draw() {
+        const total = note.images.length;
+        frame.hidden = !total;
+        frame.replaceChildren();
+        if (!total) return;
+        shown = Math.min(shown, total - 1);
+        const path = note.images[shown];
+        const picture = button('', 'enlarge', () => pictures.enlarge(path));
+        picture.setAttribute('aria-label', 'Enlarge image');
+        picture.append(pictures.show(path));
+        const move = (step) => () => {
+          shown = (shown + step + total) % total;
+          draw();
+          frame.querySelector(step < 0 ? '.previous' : '.next').focus();
+        };
+        frame.append(picture);
+        if (total > 1) {
+          const previous = iconButton('previous', 'Previous image', move(-1));
+          const next = iconButton('next', 'Next image', move(1));
+          previous.classList.add('previous');
+          next.classList.add('next');
+          frame.append(previous, next, el('span', { className: 'image-count', textContent: `${shown + 1} / ${total}` }));
+        }
+        if (!viewing) {
+          const remove = iconButton('remove', 'Remove image', () => removeImage(path));
+          remove.classList.add('remove');
+          frame.append(remove);
+        }
+      }
 
       async function saveImages(images) {
         await run(db.from('medication_notes').update({ images }).eq('id', note.id).select('id').single());
         note.images = images;
         refresh();
-        draw();
-      }
-
-      function draw() {
-        thumbs.replaceChildren(...note.images.map((path) => {
-          const picture = button('', 'enlarge', () => pictures.enlarge(path));
-          picture.setAttribute('aria-label', 'Enlarge image');
-          picture.append(pictures.show(path));
-          return el('div', { className: 'thumb' }, picture,
-            ...(viewing ? [] : [iconButton('close', 'Remove image', () => removeImage(path))]));
-        }));
       }
 
       function removeImage(path) {
@@ -296,14 +407,20 @@ window.nursingNotes = (function () {
         attempt(imageArea, errorLine, async () => {
           await saveImages(note.images.filter((other) => other !== path));
           pictures.remove([path]);
+          draw();
         });
       }
 
+      imageArea.replaceChildren(frame, status, errorLine);
+      draw();
+      if (viewing) return [];
+
+      const tools = el('span', { className: 'note-tools' });
       let busy = false;
-      const add = async (getFiles) => {
+      addImages = async (getFiles) => {
         if (busy) return;
         busy = true;
-        await attempt(imageArea, errorLine, async () => {
+        await attempt(tools, errorLine, async () => {
           for (const file of await getFiles()) {
             if (note.images.length >= MAX_IMAGES) throw new Error(`A detail can have up to ${MAX_IMAGES} images.`);
             status.textContent = 'Adding image...';
@@ -314,27 +431,24 @@ window.nursingNotes = (function () {
               pictures.remove([path]);
               throw error;
             }
+            shown = note.images.length - 1;
+            draw();
           }
         });
         status.textContent = '';
         busy = false;
       };
-
-      imageArea.append(el('h4', { textContent: 'Images' }), thumbs);
-      if (!viewing) {
-        addImages = add;
-        const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
-        picker.addEventListener('change', async () => {
-          const files = [...picker.files];
-          picker.value = '';
-          await add(() => files);
-        });
-        imageArea.append(picker, status, errorLine, el('div', { className: 'actions' },
-          button('Add image', 'button quiet', () => picker.click()),
-          ...(pictures.canReadClipboard
-            ? [button('Paste image', 'button quiet', () => add(pictures.fromClipboard))] : [])));
-      }
-      draw();
+      const add = addImages;
+      const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+      picker.addEventListener('change', async () => {
+        const files = [...picker.files];
+        picker.value = '';
+        await add(() => files);
+      });
+      tools.append(picker, iconButton('addImage', 'Add image', () => picker.click()),
+        ...(pictures.canReadClipboard
+          ? [iconButton('paste', 'Paste image', () => add(pictures.fromClipboard))] : []));
+      return [tools];
     }
 
     node.addEventListener('keydown', (event) => {
@@ -353,12 +467,12 @@ window.nursingNotes = (function () {
         node.append(
           el('div', { className: 'panel-top' },
             el('span', { className: 'panel-label', textContent: label }),
+            ...showImages(),
             iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
           el('h3', { textContent: note.body || 'Image' }),
-          noteArea, imageArea);
+          imageArea, noteArea);
         if (viewing || note.long_note || note.images.length) readNote();
         else writeNote(false);
-        showImages();
         // The boxes may have moved to make room, so keep this one in sight.
         line.scrollIntoView({ block: 'nearest' });
       },
@@ -508,7 +622,7 @@ window.nursingNotes = (function () {
 
   async function medPage(slug, id) {
     const [med, notes] = await Promise.all([
-      run(db.from('medications').select('id, name, brand').eq('id', id).eq('classification', slug).maybeSingle()),
+      run(db.from('medications').select('id, name, brand, routes').eq('id', id).eq('classification', slug).maybeSingle()),
       run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
@@ -531,9 +645,12 @@ window.nursingNotes = (function () {
     function editHeading() {
       const name = el('input', { type: 'text', value: med.name, maxLength: 120, required: true });
       const brand = el('input', { type: 'text', value: med.brand || '', maxLength: 200 });
+      const group = classChoice();
+      group.value = slug;
       const form = el('form', { className: 'med-form' },
         el('label', {}, 'Generic name', name),
         el('label', {}, 'Brand name', brand),
+        el('label', {}, 'Classification', group),
         el('div', { className: 'actions' },
           el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
           button('Cancel', 'button quiet', showHeading)));
@@ -544,9 +661,15 @@ window.nursingNotes = (function () {
         attempt(form, errorLine, async () => {
           // A new generic name with an untouched brand gets a fresh lookup.
           if (changes.name !== med.name && changes.brand === (med.brand || '')) {
-            changes.brand = await window.findBrandNames(changes.name);
+            changes.brand = await window.medicationLookup.brands(changes.name);
           }
+          const moved = group.value !== slug;
+          if (moved) changes.classification = group.value;
           Object.assign(med, await run(db.from('medications').update(changes).eq('id', id).select('id, name, brand').single()));
+          if (moved) {
+            location.replace(`#/${group.value}/${id}`);
+            return;
+          }
           showHeading();
         });
       });
@@ -565,11 +688,51 @@ window.nursingNotes = (function () {
       });
     }
 
+    // How it can be given, shown under the brand name. Each change saves itself.
+    const routeLine = el('div', { className: 'routes' });
+    const routeError = errorText();
+
+    function showRoutes() {
+      routeLine.replaceChildren(
+        ...med.routes.map((route) => el('span', { className: 'route', textContent: route })),
+        ...(viewing ? [] : [med.routes.length
+          ? iconButton('edit', 'Edit routes', editRoutes)
+          : button('+ Route', 'link-button', editRoutes)]));
+    }
+
+    function editRoutes() {
+      const saveRoutes = (routes) => attempt(routeLine, routeError, async () => {
+        await run(db.from('medications').update({ routes }).eq('id', id).select('id').single());
+        med.routes = routes;
+        editRoutes();
+      });
+      const options = [...ROUTES, ...med.routes.filter((route) => !ROUTES.includes(route))];
+      const other = el('input', { type: 'text', placeholder: 'Other', maxLength: 30 });
+      other.setAttribute('aria-label', 'Other route');
+      other.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        const route = other.value.trim();
+        if (!route) return;
+        const same = options.find((option) => option.toLowerCase() === route.toLowerCase()) || route;
+        if (!med.routes.includes(same)) saveRoutes([...med.routes, same]);
+      });
+      routeLine.replaceChildren(
+        ...options.map((route) => {
+          const on = med.routes.includes(route);
+          const toggle = button(route, 'route', () => saveRoutes(
+            on ? med.routes.filter((each) => each !== route) : options.filter((each) => each === route || med.routes.includes(each))));
+          toggle.setAttribute('aria-pressed', on);
+          return toggle;
+        }),
+        other, button('Done', 'link-button', showRoutes));
+    }
+
     showHeading();
+    showRoutes();
     if (!viewing) fillBrand(med, () => { if (!heading.querySelector('form')) showHeading(); });
 
     return [
-      trail, heading, errorLine,
+      trail, heading, errorLine, routeLine, routeError,
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
       el('div', { className: 'med-layout' },
@@ -601,7 +764,11 @@ window.nursingNotes = (function () {
     detailPage.hidden = !isClass;
     detailPage.replaceChildren();
     window.scrollTo(0, 0);
-    if (!isClass) return;
+    openPanel = null;
+    if (!isClass) {
+      allClassesPage(() => thisRender === renderCount);
+      return;
+    }
 
     detailPage.append(el('p', { textContent: 'Loading...' }));
     let content;
@@ -652,6 +819,8 @@ window.nursingNotes = (function () {
       shownHash = null;
       renderCount++;
       detailPage.replaceChildren();
+      classTools.replaceChildren();
+      showCounts([]);
     },
   };
 })();
