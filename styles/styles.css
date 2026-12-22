@@ -75,6 +75,7 @@
 
 .page-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
 }
@@ -241,9 +242,136 @@
   overflow-wrap: anywhere;
 }
 
-.note .link-button {
-  padding: 4px 0 0;
-  font-size: 13px;
+.note .error {
+  margin: 0;
+}
+
+/* Small icons in the corner, so the note text can wrap around them. */
+.note-tools {
+  float: right;
+  display: flex;
+  margin: -3px -6px 0 6px;
+}
+
+.icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #5F7391;
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button:focus-visible {
+  background: #DCE8F6;
+  color: #1F3864;
+}
+
+.icon-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nothing {
+  margin: 0;
+  color: #5F7391;
+}
+
+.brand {
+  display: block;
+  margin-top: 2px;
+  color: #5F7391;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+h2 .brand {
+  font-size: 17px;
+}
+
+.med-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.med-heading h2 {
+  margin: 0;
+}
+
+.med-heading .note-tools {
+  margin: 1px 0 0;
+}
+
+.med-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.med-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.med-page .switch input {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: #B4C2D6;
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.med-page .switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.med-page .switch input:checked {
+  background: #1F3864;
+}
+
+.med-page .switch input:checked::before {
+  transform: translateX(16px);
 }
 
 /* The quiet difference between sources: a thin side line and a faint tint. */
@@ -313,4 +441,8 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.crumbs {
+  margin-top: 8px;
 }

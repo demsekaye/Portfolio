@@ -3,6 +3,7 @@
 // medications, and "#/<classification>/<medication id>" shows one medication.
 window.nursingNotes = (function () {
   const SECTIONS = [
+    ['mechanism_of_action', 'Mechanism of Action'],
     ['indications', 'Indications'],
     ['side_effects', 'Side Effects'],
     ['adverse_effects', 'Adverse Effects'],
@@ -23,6 +24,9 @@ window.nursingNotes = (function () {
   let userId = null;
   let shownHash = null;
   let renderCount = 0;
+  // True while previewing the page the way someone who cannot edit would see it.
+  let viewing = false;
+  const viewSwitch = document.getElementById('view-switch');
 
   // Builds an element. Text is always added as text, never as HTML.
   function el(tag, props, ...children) {
@@ -34,6 +38,25 @@ window.nursingNotes = (function () {
   function button(text, className, onClick) {
     const node = el('button', { type: 'button', className, textContent: text });
     node.addEventListener('click', onClick);
+    return node;
+  }
+
+  const ICONS = {
+    edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+    remove: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  };
+
+  function iconButton(icon, label, onClick) {
+    const node = button('', 'icon-button', onClick);
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', ICONS[icon]);
+    svg.append(path);
+    node.append(svg);
     return node;
   }
 
@@ -79,17 +102,33 @@ window.nursingNotes = (function () {
     return nav;
   }
 
+  function brandLine(med) {
+    return med.brand ? [el('span', { className: 'brand', textContent: `(${med.brand})` })] : [];
+  }
+
+  // Looks up the brand for a medication that never had one looked up.
+  async function fillBrand(med, onFound) {
+    if (med.brand !== null) return;
+    const brand = await window.findBrandNames(med.name);
+    if (brand === null) return;
+    const { error } = await db.from('medications').update({ brand }).eq('id', med.id).is('brand', null);
+    if (error) return;
+    med.brand = brand;
+    onFound();
+  }
+
   // ---- One classification ----
 
   async function classPage(slug) {
-    const meds = await run(db.from('medications').select('id, name').eq('classification', slug));
+    const meds = await run(db.from('medications').select('id, name, brand').eq('classification', slug));
     const list = el('ul', { className: 'med-grid' });
     const empty = el('p', { textContent: 'No medications yet.' });
 
     function draw() {
       meds.sort((a, b) => a.name.localeCompare(b.name));
       list.replaceChildren(...meds.map((med) => el('li', {},
-        el('a', { className: 'med-box', href: `#/${slug}/${med.id}`, textContent: med.name }))));
+        el('a', { className: 'med-box', href: `#/${slug}/${med.id}` },
+          el('span', {}, el('span', { textContent: med.name }), ...brandLine(med))))));
       empty.hidden = meds.length > 0;
     }
 
@@ -103,7 +142,8 @@ window.nursingNotes = (function () {
       const name = input.value.trim();
       if (!name) return;
       attempt(form, errorLine, async () => {
-        meds.push(await run(db.from('medications').insert({ classification: slug, name }).select('id, name').single()));
+        const brand = await window.findBrandNames(name);
+        meds.push(await run(db.from('medications').insert({ classification: slug, name, brand }).select('id, name, brand').single()));
         input.value = '';
         draw();
         input.focus();
@@ -111,10 +151,11 @@ window.nursingNotes = (function () {
     });
 
     draw();
+    if (!viewing) meds.forEach((med) => fillBrand(med, draw));
     return [
       crumbs(['Medication Classifications', '#/']),
       el('h2', { textContent: classNames[slug] }),
-      form, errorLine, empty, list,
+      ...(viewing ? [] : [form, errorLine]), empty, list,
     ];
   }
 
@@ -158,11 +199,11 @@ window.nursingNotes = (function () {
 
       function view() {
         row.replaceChildren(
+          ...(viewing ? [] : [el('div', { className: 'note-tools' },
+            iconButton('edit', 'Edit note', edit),
+            iconButton('remove', 'Delete note', remove))]),
           el('span', { className: 'sr-only', textContent: 'From ' + sourceName + ': ' }),
           el('p', { textContent: note.body }),
-          el('div', { className: 'actions' },
-            button('Edit', 'link-button', edit),
-            button('Delete', 'link-button', remove)),
           errorLine);
       }
 
@@ -207,42 +248,71 @@ window.nursingNotes = (function () {
     }
 
     notes.forEach((note) => list.append(noteRow(note)));
-    showAddButton();
+    if (!viewing) showAddButton();
+    else if (!notes.length) footer.append(el('p', { className: 'nothing', textContent: 'No notes yet.' }));
     box.append(list, footer);
     return box;
   }
 
   async function medPage(slug, id) {
     const [med, notes] = await Promise.all([
-      run(db.from('medications').select('id, name').eq('id', id).eq('classification', slug).maybeSingle()),
+      run(db.from('medications').select('id, name, brand').eq('id', id).eq('classification', slug).maybeSingle()),
       run(db.from('medication_notes').select('id, section, source, body').eq('medication_id', id).order('created_at')),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
-    const title = el('h2', { textContent: med.name });
+    const heading = el('div', { className: 'med-heading' });
     const errorLine = errorText();
-    const actions = el('div', { className: 'actions' },
-      button('Rename', 'link-button', () => {
-        const name = (prompt('Medication name', med.name) || '').trim();
-        if (!name || name === med.name) return;
-        attempt(actions, errorLine, async () => {
-          await run(db.from('medications').update({ name }).eq('id', id).select('id').single());
-          med.name = name;
-          title.textContent = name;
+
+    function showHeading() {
+      heading.replaceChildren(
+        el('h2', {}, el('span', { textContent: med.name }), ...brandLine(med)),
+        ...(viewing ? [] : [el('div', { className: 'note-tools' },
+          iconButton('edit', 'Edit medication name', editHeading),
+          iconButton('remove', 'Delete medication', removeMed))]));
+    }
+
+    function editHeading() {
+      const name = el('input', { type: 'text', value: med.name, maxLength: 120, required: true });
+      const brand = el('input', { type: 'text', value: med.brand || '', maxLength: 200 });
+      const form = el('form', { className: 'med-form' },
+        el('label', {}, 'Generic name', name),
+        el('label', {}, 'Brand name', brand),
+        el('div', { className: 'actions' },
+          el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
+          button('Cancel', 'button quiet', showHeading)));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const changes = { name: name.value.trim(), brand: brand.value.trim() };
+        if (!changes.name) return;
+        attempt(form, errorLine, async () => {
+          // A new generic name with an untouched brand gets a fresh lookup.
+          if (changes.name !== med.name && changes.brand === (med.brand || '')) {
+            changes.brand = await window.findBrandNames(changes.name);
+          }
+          Object.assign(med, await run(db.from('medications').update(changes).eq('id', id).select('id, name, brand').single()));
+          showHeading();
         });
-      }),
-      button('Delete medication', 'link-button', () => {
-        if (!confirm(`Delete ${med.name} and all of its notes? This cannot be undone.`)) return;
-        attempt(actions, errorLine, async () => {
-          await run(db.from('medications').delete().eq('id', id));
-          detailPage.replaceChildren();
-          location.replace('#/' + slug);
-        });
-      }));
+      });
+      heading.replaceChildren(form);
+      name.focus();
+    }
+
+    function removeMed() {
+      if (!confirm(`Delete ${med.name} and all of its notes? This cannot be undone.`)) return;
+      attempt(heading, errorLine, async () => {
+        await run(db.from('medications').delete().eq('id', id));
+        detailPage.replaceChildren();
+        location.replace('#/' + slug);
+      });
+    }
+
+    showHeading();
+    if (!viewing) fillBrand(med, () => { if (!heading.querySelector('form')) showHeading(); });
 
     return [
-      trail, title, actions, errorLine,
+      trail, heading, errorLine,
       el('div', { className: 'source-key' },
         ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
       el('div', { className: 'section-grid' }, ...SECTIONS.map(([key, label]) =>
@@ -289,6 +359,16 @@ window.nursingNotes = (function () {
   }
 
   window.addEventListener('hashchange', render);
+  viewSwitch.addEventListener('change', () => {
+    if (hasUnsavedText() && !confirm('Leave without saving your note?')) {
+      viewSwitch.checked = viewing;
+      return;
+    }
+    viewing = viewSwitch.checked;
+    detailPage.replaceChildren();
+    shownHash = null;
+    render();
+  });
   window.addEventListener('beforeunload', (event) => {
     if (hasUnsavedText()) event.preventDefault();
   });
@@ -305,6 +385,8 @@ window.nursingNotes = (function () {
     },
     stop() {
       userId = null;
+      viewing = false;
+      viewSwitch.checked = false;
       shownHash = null;
       renderCount++;
       detailPage.replaceChildren();
