@@ -750,7 +750,7 @@ h2 .brand {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: -10px 0 14px;
+  margin: -10px 0 10px;
 }
 
 .route {
@@ -764,12 +764,15 @@ h2 .brand {
 }
 
 button.route {
-  padding: 3px 10px;
-  border-color: #B4C2D6;
   cursor: pointer;
 }
 
-button.route[aria-pressed="true"] {
+button.pick {
+  padding: 3px 10px;
+  border-color: #B4C2D6;
+}
+
+button.pick[aria-pressed="true"] {
   border-color: #1F3864;
   background: #1F3864;
   color: #fff;
@@ -784,4 +787,61 @@ button.route[aria-pressed="true"] {
   width: 90px;
   padding: 3px 8px;
   border-width: 1px;
+}
+
+/* Stars mark what is likely to come up on questions. */
+mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #FFEE94;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.star-mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.star-mark,
+.icon-button.starred .icon {
+  fill: #F2B705;
+  stroke: #A87B00;
+}
+
+/* The note about the medication itself. */
+.med-note {
+  max-width: 760px;
+  margin-bottom: 14px;
+}
+
+.med-note.filled {
+  padding: 8px 12px;
+  border: 1px solid #C9D6E8;
+  border-radius: 6px;
+}
+
+.med-note p {
+  margin: 0;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.med-note .note-tools {
+  float: right;
+  margin: -3px -6px 0 8px;
+}
+
+.med-note > .link-button {
+  padding: 0;
+  font-size: 14px;
+}
+
+.med-note textarea {
+  margin-bottom: 10px;
 }
