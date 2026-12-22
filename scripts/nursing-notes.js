@@ -26,6 +26,7 @@ window.nursingNotes = (function () {
   let db = null;
   let userId = null;
   let shownHash = null;
+  let openPanel = null;
   let renderCount = 0;
   // True while previewing the page the way someone who cannot edit would see it.
   let viewing = false;
@@ -50,6 +51,7 @@ window.nursingNotes = (function () {
     add: 'M12 5v14M5 12h14',
     close: 'M6 6l12 12M18 6L6 18',
     long: 'M4 6h16M4 12h16M4 18h9',
+    image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
   };
 
   function icon(name) {
@@ -180,98 +182,32 @@ window.nursingNotes = (function () {
       choice.append(el('label', { className: value },
         el('input', { type: 'radio', name: group, value, checked: value === source }), label));
     });
-    const text = el('textarea', { maxLength: 10000, value: note ? note.body : '', placeholder: 'Type, or paste an image' });
+    // Only a detail that already has an image may have no text.
+    const text = el('textarea', { maxLength: 10000, required: !note?.images.length, value: note ? note.body : '' });
     text.setAttribute('aria-label', 'Details');
     text.dataset.original = text.value;
     const errorLine = errorText();
-
-    // Each image is either saved already (path) or waiting to be saved (blob).
-    const before = note ? note.images : [];
-    let images = before.map((path) => ({ path }));
-    const previews = el('div', { className: 'thumbs' });
-
-    function drawPreviews() {
-      previews.replaceChildren(...images.map((image) => {
-        const picture = image.path ? pictures.show(image.path)
-          : el('img', { src: image.preview, alt: 'Image to add' });
-        return el('div', { className: 'thumb' }, picture,
-          iconButton('close', 'Remove image', () => {
-            images = images.filter((other) => other !== image);
-            changed();
-          }));
-      }));
-    }
-
-    function changed() {
-      text.dataset.imagesChanged = 'yes';
-      drawPreviews();
-    }
-
-    function addImages(getFiles) {
-      return attempt(form, errorLine, async () => {
-        for (const file of await getFiles()) {
-          if (images.length >= MAX_IMAGES) throw new Error(`A detail can have up to ${MAX_IMAGES} images.`);
-          const blob = await pictures.shrink(file);
-          images.push({ blob, preview: URL.createObjectURL(blob) });
-          changed();
-        }
-      });
-    }
-
-    const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
-    picker.addEventListener('change', async () => {
-      await addImages(() => [...picker.files]);
-      picker.value = '';
-    });
-
-    function cancel() {
-      // Clears files from a save that uploaded images but then failed.
-      pictures.remove(images.filter((image) => image.blob && image.path).map((image) => image.path));
-      onCancel();
-    }
-
-    const form = el('form', { className: 'note-form' }, choice, text, previews, picker,
-      el('div', { className: 'image-tools' },
-        button('Add image', 'link-button', () => picker.click()),
-        ...(pictures.canReadClipboard
-          ? [button('Paste image', 'link-button', () => addImages(pictures.fromClipboard))] : [])),
-      errorLine,
+    const form = el('form', { className: 'note-form' }, choice, text, errorLine,
       el('div', { className: 'actions' },
         el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
-        button('Cancel', 'button quiet', cancel)));
-
-    form.addEventListener('paste', (event) => {
-      const files = pictures.fromPaste(event);
-      if (!files.length) return;
-      event.preventDefault();
-      addImages(() => files);
-    });
+        button('Cancel', 'button quiet', onCancel)));
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const body = text.value.trim();
-      if (!body && !images.length) {
-        errorLine.textContent = 'Type something or add an image first.';
-        return;
-      }
-      attempt(form, errorLine, async () => {
-        for (const image of images) {
-          if (!image.path) image.path = await pictures.upload(image.blob);
-        }
-        const paths = images.map((image) => image.path);
-        await onSave({ body, source: form.querySelector('input:checked').value, images: paths });
-        pictures.remove(before.filter((path) => !paths.includes(path)));
-      });
+      if (!body && text.required) return;
+      attempt(form, errorLine, () => onSave({ body, source: form.querySelector('input:checked').value }));
     });
-
-    drawPreviews();
     return form;
   }
 
-  // The panel on the right that shows a detail's longer note.
+  // The panel on the right with a detail's longer note and its images.
   function sidePanel() {
     const node = el('aside', { className: 'side-panel', hidden: true });
-    node.setAttribute('aria-label', 'Longer note');
+    node.setAttribute('aria-label', 'More about this detail');
+    const noteArea = el('div');
+    const imageArea = el('div', { className: 'image-area' });
     let current = null;
+    let addImages = null;
 
     function okToLeave() {
       return !hasUnsavedText(node) || confirm('Leave without saving your note?');
@@ -280,26 +216,25 @@ window.nursingNotes = (function () {
     function close() {
       if (current) current.line.classList.remove('selected');
       current = null;
+      addImages = null;
       node.hidden = true;
+      noteArea.replaceChildren();
+      imageArea.replaceChildren();
       node.replaceChildren();
     }
 
-    function draw(...content) {
-      const { note, label } = current;
-      node.replaceChildren(
-        el('div', { className: 'panel-top' },
-          el('span', { className: 'panel-label', textContent: label }),
-          iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
-        el('h3', { textContent: note.body || 'Image' }),
-        ...content);
+    // ---- Longer note ----
+
+    function readNote() {
+      const { note } = current;
+      noteArea.replaceChildren();
+      if (viewing && !note.long_note) return;
+      noteArea.append(el('h4', { textContent: 'Longer note' }));
+      if (note.long_note) noteArea.append(el('p', { className: 'long-text', textContent: note.long_note }));
+      if (!viewing) noteArea.append(button(note.long_note ? 'Edit longer note' : 'Add longer note', 'button quiet', () => writeNote(true)));
     }
 
-    function read() {
-      draw(el('p', { className: 'long-text', textContent: current.note.long_note }),
-        ...(viewing ? [] : [button('Edit longer note', 'button quiet', write)]));
-    }
-
-    function write() {
+    function writeNote(focus) {
       const { note, refresh } = current;
       const text = el('textarea', { maxLength: 20000, value: note.long_note || '', placeholder: 'Write a longer note' });
       text.setAttribute('aria-label', 'Longer note');
@@ -308,7 +243,7 @@ window.nursingNotes = (function () {
       const form = el('form', { className: 'note-form' }, text, errorLine,
         el('div', { className: 'actions' },
           el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
-          button('Cancel', 'button quiet', () => (note.long_note ? read() : close()))));
+          button('Cancel', 'button quiet', readNote)));
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         // Saving an empty box removes the longer note.
@@ -317,13 +252,89 @@ window.nursingNotes = (function () {
           await run(db.from('medication_notes').update({ long_note }).eq('id', note.id).select('id').single());
           note.long_note = long_note;
           refresh();
-          if (current?.note !== note) return;
-          if (long_note) read();
-          else close();
+          if (current?.note === note) readNote();
         });
       });
-      draw(form);
-      text.focus();
+      noteArea.replaceChildren(el('h4', { textContent: 'Longer note' }), form);
+      if (focus) text.focus();
+    }
+
+    // ---- Images. These save right away, without a Save button. ----
+
+    function showImages() {
+      const { note, refresh } = current;
+      imageArea.replaceChildren();
+      if (viewing && !note.images.length) return;
+      const thumbs = el('div', { className: 'thumbs' });
+      const status = el('p', { className: 'nothing' });
+      status.setAttribute('role', 'status');
+      const errorLine = errorText();
+
+      async function saveImages(images) {
+        await run(db.from('medication_notes').update({ images }).eq('id', note.id).select('id').single());
+        note.images = images;
+        refresh();
+        draw();
+      }
+
+      function draw() {
+        thumbs.replaceChildren(...note.images.map((path) => {
+          const picture = button('', 'enlarge', () => pictures.enlarge(path));
+          picture.setAttribute('aria-label', 'Enlarge image');
+          picture.append(pictures.show(path));
+          return el('div', { className: 'thumb' }, picture,
+            ...(viewing ? [] : [iconButton('close', 'Remove image', () => removeImage(path))]));
+        }));
+      }
+
+      function removeImage(path) {
+        if (!note.body && note.images.length === 1) {
+          errorLine.textContent = 'This detail has no text. Add some before removing its only image, or delete the detail.';
+          return;
+        }
+        if (!confirm('Remove this image?')) return;
+        attempt(imageArea, errorLine, async () => {
+          await saveImages(note.images.filter((other) => other !== path));
+          pictures.remove([path]);
+        });
+      }
+
+      let busy = false;
+      const add = async (getFiles) => {
+        if (busy) return;
+        busy = true;
+        await attempt(imageArea, errorLine, async () => {
+          for (const file of await getFiles()) {
+            if (note.images.length >= MAX_IMAGES) throw new Error(`A detail can have up to ${MAX_IMAGES} images.`);
+            status.textContent = 'Adding image...';
+            const path = await pictures.upload(await pictures.shrink(file));
+            try {
+              await saveImages([...note.images, path]);
+            } catch (error) {
+              pictures.remove([path]);
+              throw error;
+            }
+          }
+        });
+        status.textContent = '';
+        busy = false;
+      };
+
+      imageArea.append(el('h4', { textContent: 'Images' }), thumbs);
+      if (!viewing) {
+        addImages = add;
+        const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+        picker.addEventListener('change', async () => {
+          const files = [...picker.files];
+          picker.value = '';
+          await add(() => files);
+        });
+        imageArea.append(picker, status, errorLine, el('div', { className: 'actions' },
+          button('Add image', 'button quiet', () => picker.click()),
+          ...(pictures.canReadClipboard
+            ? [button('Paste image', 'button quiet', () => add(pictures.fromClipboard))] : [])));
+      }
+      draw();
     }
 
     node.addEventListener('keydown', (event) => {
@@ -339,10 +350,26 @@ window.nursingNotes = (function () {
         current = { note, line, label, refresh };
         line.classList.add('selected');
         node.hidden = false;
-        if (note.long_note) read();
-        else write();
+        node.append(
+          el('div', { className: 'panel-top' },
+            el('span', { className: 'panel-label', textContent: label }),
+            iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
+          el('h3', { textContent: note.body || 'Image' }),
+          noteArea, imageArea);
+        if (viewing || note.long_note || note.images.length) readNote();
+        else writeNote(false);
+        showImages();
         // The boxes may have moved to make room, so keep this one in sight.
         line.scrollIntoView({ block: 'nearest' });
+      },
+      // Ctrl+V anywhere on the page, unless another detail is being typed.
+      paste(event) {
+        if (!addImages || !node.isConnected) return;
+        if (event.target.closest?.('form, input, textarea') && !node.contains(event.target)) return;
+        const files = pictures.fromPaste(event);
+        if (!files.length) return;
+        event.preventDefault();
+        addImages(() => files);
       },
       // Keeps the panel's title right after its detail is edited.
       retitle(note) {
@@ -375,17 +402,19 @@ window.nursingNotes = (function () {
 
       function view() {
         const selected = line.classList.contains('selected');
-        const canOpen = Boolean(note.long_note) || !viewing;
+        const canOpen = Boolean(note.long_note) || note.images.length > 0 || !viewing;
         const open = () => panel.open(note, line, label, view);
         const sourceName = SOURCES.find(([value]) => value === note.source)[1];
 
         const text = el('p', {}, el('span', { className: 'sr-only', textContent: `From ${sourceName}: ` }),
           note.body || el('span', { className: 'nothing', textContent: 'Image' }));
-        if (note.long_note) {
-          const mark = icon('long');
-          mark.classList.add('long-mark');
-          text.append(' ', mark, el('span', { className: 'sr-only', textContent: ' Has a longer note.' }));
-        }
+        const addMark = (name, meaning) => {
+          const mark = icon(name);
+          mark.classList.add('mark');
+          text.append(' ', mark, el('span', { className: 'sr-only', textContent: ` ${meaning}` }));
+        };
+        if (note.long_note) addMark('long', 'Has a longer note.');
+        if (note.images.length) addMark('image', 'Has an image.');
         if (canOpen) {
           text.tabIndex = 0;
           text.setAttribute('role', 'button');
@@ -409,12 +438,6 @@ window.nursingNotes = (function () {
             iconButton('edit', 'Edit', edit),
             iconButton('remove', 'Delete', remove))]),
           text,
-          ...(note.images.length ? [el('div', { className: 'thumbs' }, ...note.images.map((path) => {
-            const thumb = button('', 'thumb', () => pictures.enlarge(path));
-            thumb.setAttribute('aria-label', 'Enlarge image');
-            thumb.append(pictures.show(path));
-            return thumb;
-          }))] : []),
           ...(note.long_note ? [el('div', { className: 'hover-note', textContent: note.long_note })] : []));
         line.querySelector('.hover-note')?.setAttribute('aria-hidden', 'true');
       }
@@ -493,6 +516,7 @@ window.nursingNotes = (function () {
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
     const panel = sidePanel();
+    openPanel = panel;
     const heading = el('div', { className: 'med-heading' });
     const errorLine = errorText();
 
@@ -558,7 +582,7 @@ window.nursingNotes = (function () {
   // ---- Moving between pages ----
 
   function hasUnsavedText(area = detailPage) {
-    return [...area.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original || t.dataset.imagesChanged);
+    return [...area.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original);
   }
 
   async function render() {
@@ -604,6 +628,7 @@ window.nursingNotes = (function () {
     shownHash = null;
     render();
   });
+  document.addEventListener('paste', (event) => openPanel?.paste(event));
   window.addEventListener('beforeunload', (event) => {
     if (hasUnsavedText()) event.preventDefault();
   });

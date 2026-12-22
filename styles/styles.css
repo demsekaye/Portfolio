@@ -263,7 +263,7 @@
   font-size: 13.5px;
 }
 
-/* Images inside a detail. */
+/* Images in the side panel. */
 .thumbs {
   display: flex;
   flex-wrap: wrap;
@@ -274,41 +274,45 @@
   display: none;
 }
 
-.note > .thumbs {
-  margin: 4px 0 2px;
+.side-panel h4 {
+  margin: 0 0 6px;
+  color: #1F3864;
 }
 
-.note-form .thumbs {
-  margin-top: 8px;
+.image-area:not(:empty) {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #C9D6E8;
+}
+
+.image-area .thumbs {
+  margin-bottom: 10px;
 }
 
 .thumb {
   position: relative;
   max-width: 100%;
+}
+
+.enlarge {
+  display: block;
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
-  line-height: 0;
-}
-
-button.thumb {
   cursor: zoom-in;
 }
 
 .thumb img {
+  display: block;
   box-sizing: border-box;
   min-width: 40px;
   min-height: 40px;
   max-width: 100%;
-  max-height: 150px;
+  max-height: 220px;
   border: 1px solid #B4C2D6;
   border-radius: 4px;
   background: #fff;
-}
-
-.subnotes .thumb img,
-.note-form .thumb img {
-  max-height: 100px;
 }
 
 .thumb .icon-button {
@@ -317,13 +321,6 @@ button.thumb {
   right: 3px;
   background: #fff;
   box-shadow: 0 0 0 1px #B4C2D6;
-}
-
-.image-tools {
-  display: flex;
-  gap: 16px;
-  margin: 2px 0 4px;
-  font-size: 14px;
 }
 
 .image-viewer {
@@ -399,7 +396,7 @@ button.thumb {
   stroke-linejoin: round;
 }
 
-.long-mark {
+.mark {
   display: inline-block;
   width: 13px;
   height: 13px;
@@ -496,7 +493,7 @@ button.thumb {
 }
 
 .side-panel .note-form textarea {
-  min-height: 240px;
+  min-height: 160px;
   margin-bottom: 10px;
 }
 
