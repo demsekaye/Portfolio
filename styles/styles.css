@@ -234,8 +234,8 @@
 
 .note {
   position: relative;
-  margin: 0 0 3px;
-  padding: 3px 8px;
+  margin: 0 0 8px;
+  padding: 4px 8px;
   border-radius: 4px;
 }
 
@@ -255,6 +255,96 @@
 
 .subnotes {
   margin-left: 16px;
+}
+
+.subnotes .note {
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  font-size: 13.5px;
+}
+
+/* Images inside a detail. */
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.thumbs:empty {
+  display: none;
+}
+
+.note > .thumbs {
+  margin: 4px 0 2px;
+}
+
+.note-form .thumbs {
+  margin-top: 8px;
+}
+
+.thumb {
+  position: relative;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+}
+
+button.thumb {
+  cursor: zoom-in;
+}
+
+.thumb img {
+  box-sizing: border-box;
+  min-width: 40px;
+  min-height: 40px;
+  max-width: 100%;
+  max-height: 150px;
+  border: 1px solid #B4C2D6;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.subnotes .thumb img,
+.note-form .thumb img {
+  max-height: 100px;
+}
+
+.thumb .icon-button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #B4C2D6;
+}
+
+.image-tools {
+  display: flex;
+  gap: 16px;
+  margin: 2px 0 4px;
+  font-size: 14px;
+}
+
+.image-viewer {
+  box-sizing: border-box;
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.image-viewer::backdrop {
+  background: rgb(15 28 50 / 75%);
+}
+
+.image-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(96dvh - 76px);
+  margin: 0 auto 10px;
 }
 
 .section-box .button.quiet {

@@ -12,7 +12,8 @@ window.nursingNotes = (function () {
     ['dose', 'Dose'],
   ];
   const SOURCES = [['uworld', 'UWorld'], ['ati', 'ATI']];
-  const NOTE_FIELDS = 'id, parent_id, section, source, body, long_note';
+  const NOTE_FIELDS = 'id, parent_id, section, source, body, long_note, images';
+  const MAX_IMAGES = 12;
 
   const classesPage = document.getElementById('page-classes');
   const detailPage = document.getElementById('page-detail');
@@ -21,6 +22,7 @@ window.nursingNotes = (function () {
     classNames[box.getAttribute('href').slice(2)] = box.textContent;
   });
 
+  const pictures = window.noteImages;
   let db = null;
   let userId = null;
   let shownHash = null;
@@ -178,20 +180,90 @@ window.nursingNotes = (function () {
       choice.append(el('label', { className: value },
         el('input', { type: 'radio', name: group, value, checked: value === source }), label));
     });
-    const text = el('textarea', { maxLength: 10000, required: true, value: note ? note.body : '' });
+    const text = el('textarea', { maxLength: 10000, value: note ? note.body : '', placeholder: 'Type, or paste an image' });
     text.setAttribute('aria-label', 'Details');
     text.dataset.original = text.value;
     const errorLine = errorText();
-    const form = el('form', { className: 'note-form' }, choice, text, errorLine,
+
+    // Each image is either saved already (path) or waiting to be saved (blob).
+    const before = note ? note.images : [];
+    let images = before.map((path) => ({ path }));
+    const previews = el('div', { className: 'thumbs' });
+
+    function drawPreviews() {
+      previews.replaceChildren(...images.map((image) => {
+        const picture = image.path ? pictures.show(image.path)
+          : el('img', { src: image.preview, alt: 'Image to add' });
+        return el('div', { className: 'thumb' }, picture,
+          iconButton('close', 'Remove image', () => {
+            images = images.filter((other) => other !== image);
+            changed();
+          }));
+      }));
+    }
+
+    function changed() {
+      text.dataset.imagesChanged = 'yes';
+      drawPreviews();
+    }
+
+    function addImages(getFiles) {
+      return attempt(form, errorLine, async () => {
+        for (const file of await getFiles()) {
+          if (images.length >= MAX_IMAGES) throw new Error(`A detail can have up to ${MAX_IMAGES} images.`);
+          const blob = await pictures.shrink(file);
+          images.push({ blob, preview: URL.createObjectURL(blob) });
+          changed();
+        }
+      });
+    }
+
+    const picker = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    picker.addEventListener('change', async () => {
+      await addImages(() => [...picker.files]);
+      picker.value = '';
+    });
+
+    function cancel() {
+      // Clears files from a save that uploaded images but then failed.
+      pictures.remove(images.filter((image) => image.blob && image.path).map((image) => image.path));
+      onCancel();
+    }
+
+    const form = el('form', { className: 'note-form' }, choice, text, previews, picker,
+      el('div', { className: 'image-tools' },
+        button('Add image', 'link-button', () => picker.click()),
+        ...(pictures.canReadClipboard
+          ? [button('Paste image', 'link-button', () => addImages(pictures.fromClipboard))] : [])),
+      errorLine,
       el('div', { className: 'actions' },
         el('button', { type: 'submit', className: 'button', textContent: 'Save' }),
-        button('Cancel', 'button quiet', onCancel)));
+        button('Cancel', 'button quiet', cancel)));
+
+    form.addEventListener('paste', (event) => {
+      const files = pictures.fromPaste(event);
+      if (!files.length) return;
+      event.preventDefault();
+      addImages(() => files);
+    });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const body = text.value.trim();
-      if (!body) return;
-      attempt(form, errorLine, () => onSave({ body, source: form.querySelector('input:checked').value }));
+      if (!body && !images.length) {
+        errorLine.textContent = 'Type something or add an image first.';
+        return;
+      }
+      attempt(form, errorLine, async () => {
+        for (const image of images) {
+          if (!image.path) image.path = await pictures.upload(image.blob);
+        }
+        const paths = images.map((image) => image.path);
+        await onSave({ body, source: form.querySelector('input:checked').value, images: paths });
+        pictures.remove(before.filter((path) => !paths.includes(path)));
+      });
     });
+
+    drawPreviews();
     return form;
   }
 
@@ -218,7 +290,7 @@ window.nursingNotes = (function () {
         el('div', { className: 'panel-top' },
           el('span', { className: 'panel-label', textContent: label }),
           iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
-        el('h3', { textContent: note.body }),
+        el('h3', { textContent: note.body || 'Image' }),
         ...content);
     }
 
@@ -274,7 +346,7 @@ window.nursingNotes = (function () {
       },
       // Keeps the panel's title right after its detail is edited.
       retitle(note) {
-        if (current?.note === note) node.querySelector('h3').textContent = note.body;
+        if (current?.note === note) node.querySelector('h3').textContent = note.body || 'Image';
       },
       closeIf(isGone) {
         if (current && isGone(current.note)) close();
@@ -307,7 +379,8 @@ window.nursingNotes = (function () {
         const open = () => panel.open(note, line, label, view);
         const sourceName = SOURCES.find(([value]) => value === note.source)[1];
 
-        const text = el('p', {}, el('span', { className: 'sr-only', textContent: `From ${sourceName}: ` }), note.body);
+        const text = el('p', {}, el('span', { className: 'sr-only', textContent: `From ${sourceName}: ` }),
+          note.body || el('span', { className: 'nothing', textContent: 'Image' }));
         if (note.long_note) {
           const mark = icon('long');
           mark.classList.add('long-mark');
@@ -336,6 +409,12 @@ window.nursingNotes = (function () {
             iconButton('edit', 'Edit', edit),
             iconButton('remove', 'Delete', remove))]),
           text,
+          ...(note.images.length ? [el('div', { className: 'thumbs' }, ...note.images.map((path) => {
+            const thumb = button('', 'thumb', () => pictures.enlarge(path));
+            thumb.setAttribute('aria-label', 'Enlarge image');
+            thumb.append(pictures.show(path));
+            return thumb;
+          }))] : []),
           ...(note.long_note ? [el('div', { className: 'hover-note', textContent: note.long_note })] : []));
         line.querySelector('.hover-note')?.setAttribute('aria-hidden', 'true');
       }
@@ -355,7 +434,9 @@ window.nursingNotes = (function () {
         const question = subs.childElementCount ? 'Delete this detail and its subdetails?' : 'Delete this detail?';
         if (!confirm(question)) return;
         attempt(line, errorLine, async () => {
+          const { data: gone } = await db.from('medication_notes').select('images').or(`id.eq.${note.id},parent_id.eq.${note.id}`);
           await run(db.from('medication_notes').delete().eq('id', note.id));
+          pictures.remove((gone || []).flatMap((each) => each.images));
           panel.closeIf((open) => open.id === note.id || open.parent_id === note.id);
           row.remove();
         });
@@ -408,6 +489,7 @@ window.nursingNotes = (function () {
       run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
     ]);
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
+    await pictures.prepare(notes.flatMap((note) => note.images));
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
 
     const panel = sidePanel();
@@ -451,7 +533,9 @@ window.nursingNotes = (function () {
     function removeMed() {
       if (!confirm(`Delete ${med.name} and all of its notes? This cannot be undone.`)) return;
       attempt(heading, errorLine, async () => {
+        const { data: gone } = await db.from('medication_notes').select('images').eq('medication_id', id);
         await run(db.from('medications').delete().eq('id', id));
+        pictures.remove((gone || []).flatMap((each) => each.images));
         detailPage.replaceChildren();
         location.replace('#/' + slug);
       });
@@ -474,7 +558,7 @@ window.nursingNotes = (function () {
   // ---- Moving between pages ----
 
   function hasUnsavedText(area = detailPage) {
-    return [...area.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original);
+    return [...area.querySelectorAll('textarea')].some((t) => t.value !== t.dataset.original || t.dataset.imagesChanged);
   }
 
   async function render() {
@@ -531,11 +615,13 @@ window.nursingNotes = (function () {
       if (userId === id) return;
       db = client;
       userId = id;
+      pictures.start(client, id);
       shownHash = null;
       render();
     },
     stop() {
       userId = null;
+      pictures.stop();
       viewing = false;
       viewSwitch.checked = false;
       shownHash = null;
