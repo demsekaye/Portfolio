@@ -743,10 +743,18 @@ window.nursingNotes = (function () {
   function sectionBox(medId, section, label, notes, panel, about) {
     const headingNote = visibleNote(about, 'box', (changes) =>
       run(db.from('section_notes').upsert({ medication_id: medId, section, ...about, ...changes }, { onConflict: 'medication_id,section' }).select('section').single()), true);
-    const box = el('section', { className: 'section-box' },
+    // The note shows while the mouse is on the heading. Without a mouse, tapping
+    // the icon shows and hides it.
+    const head = el('div', { className: 'section-head' });
+    const noteButton = iconButton('long', `Note on ${label}`, () => {
+      if (about.note) head.classList.toggle('open');
+      else if (!head.querySelector('form')) headingNote.write();
+    });
+    head.append(
       el('div', { className: 'section-top' }, el('h3', { textContent: label }),
-        ...(viewing ? [] : [iconButton('long', `Add a note to ${label}`, headingNote.write)])),
+        ...(viewing && !about.note ? [] : [noteButton])),
       ...headingNote);
+    const box = el('section', { className: 'section-box' }, head);
     const list = el('div');
     const footer = el('div');
 

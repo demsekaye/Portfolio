@@ -1037,11 +1037,48 @@ mark {
   font-size: 14px;
 }
 
-.section-box .med-note:empty,
-.section-box:has(.med-note:not(:empty)) .section-top .icon-button {
+.section-box .med-note:empty {
   display: none;
 }
 
+.section-head {
+  position: relative;
+}
+
+/* Darker lines mean there is a note, and a star means the note is starred. */
+.section-head:has(.med-note.filled) .section-top .icon-button {
+  background: #DCE8F6;
+  color: #1F3864;
+}
+
+.section-head:has(.med-note mark) h3::after {
+  content: " \2605";
+  color: #E0A100;
+}
+
 .section-box .med-note.filled {
-  padding: 6px 8px;
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-color: #1F3864;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(31 56 100 / 20%);
+  visibility: hidden;
+}
+
+.section-head.open .med-note.filled,
+.section-head:has(.section-top :focus-visible) .med-note.filled,
+.section-box .med-note.filled:focus-within {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .section-head:hover .med-note.filled {
+    visibility: visible;
+    transition: visibility 0s 0.15s;
+  }
 }
