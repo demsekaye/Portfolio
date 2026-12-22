@@ -60,3 +60,66 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* Nursing page: login */
+[hidden] {
+  display: none !important;
+}
+
+.page-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.auth-page {
+  max-width: 320px;
+  margin: 12vh auto 0;
+  padding: 16px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form label {
+  margin: 12px 0 4px;
+}
+
+.auth-form input,
+.auth-form button {
+  font: inherit;
+  padding: 10px;
+  border: 2px solid #000;
+  border-radius: 6px;
+}
+
+.auth-form button {
+  margin-top: 20px;
+  background: #FC5F95;
+  color: #000;
+  cursor: pointer;
+}
+
+.auth-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-message {
+  min-height: 1.3em;
+}
+
+.auth-message.error {
+  color: #A81C43;
+}
+
+.link-button {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

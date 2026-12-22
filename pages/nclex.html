@@ -7,8 +7,53 @@
   <link rel="stylesheet" href="../styles/styles.css">
 </head>
 <body>
-  <main class="med-page">
+  <noscript><p>Turn on JavaScript to log in.</p></noscript>
+
+  <main class="auth-page" id="view-loading">
+    <p>Loading...</p>
+  </main>
+
+  <main class="auth-page" id="view-login" hidden>
     <h1>Nursing</h1>
+    <form class="auth-form" id="login-form">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" required>
+      <button type="submit">Log in</button>
+      <p class="auth-message" id="login-message" role="status"></p>
+    </form>
+    <button type="button" class="link-button" id="show-forgot">Forgot password?</button>
+  </main>
+
+  <main class="auth-page" id="view-forgot" hidden>
+    <h1>Reset password</h1>
+    <form class="auth-form" id="forgot-form">
+      <label for="forgot-email">Email</label>
+      <input id="forgot-email" type="email" autocomplete="username" required>
+      <button type="submit">Send reset link</button>
+      <p class="auth-message" id="forgot-message" role="status"></p>
+    </form>
+    <button type="button" class="link-button" id="show-login">Back to log in</button>
+  </main>
+
+  <main class="auth-page" id="view-new-password" hidden>
+    <h1>Choose a new password</h1>
+    <form class="auth-form" id="new-password-form">
+      <label for="new-password">New password</label>
+      <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="new-password-again">New password again</label>
+      <input id="new-password-again" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="submit">Save password</button>
+      <p class="auth-message" id="new-password-message" role="status"></p>
+    </form>
+  </main>
+
+  <main class="med-page" id="view-app" hidden>
+    <div class="page-top">
+      <h1>Nursing</h1>
+      <button type="button" class="link-button" id="log-out">Log out</button>
+    </div>
     <h2>Medication Classifications</h2>
 
     <section>
@@ -188,5 +233,8 @@
       </ul>
     </section>
   </main>
+
+  <script src="../scripts/vendor/supabase-2.121.0.js"></script>
+  <script src="../scripts/nursing-auth.js"></script>
 </body>
 </html>
