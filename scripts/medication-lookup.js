@@ -313,7 +313,6 @@ buprenorphine: Subutex, Sublocade
 buprenorphine/naloxone: Suboxone
 methadone: Dolophine
 varenicline: Chantix
-naloxone: Narcan
 
 # opioid-analgesics
 morphine: MS Contin
@@ -660,6 +659,13 @@ chamomile:
 hawthorn:
 goldenseal:
 
+# antidotes-and-reversal-agents
+naloxone: Narcan
+flumazenil: Romazicon
+deferoxamine: Desferal
+fomepizole: Antizol
+idarucizumab: Praxbind
+
 # none
 ranolazine: Ranexa
 ivabradine: Corlanor
@@ -667,7 +673,6 @@ aspirin: Bayer, Ecotrin
 filgrastim: Neupogen
 pegfilgrastim: Neulasta
 omalizumab: Xolair
-flumazenil: Romazicon
 atomoxetine: Strattera
 glucagon: GlucaGen
 octreotide: Sandostatin
@@ -682,10 +687,7 @@ isotretinoin: Accutane
 sevelamer: Renvela
 sodium polystyrene sulfonate: Kayexalate
 calcium acetate: PhosLo
-deferoxamine: Desferal
-atropine: AtroPen
-fomepizole: Antizol
-idarucizumab: Praxbind`;
+atropine: AtroPen`;
 
   // "Sulfamethoxazole - Trimethoprim" and "a and b" both become "a/b".
   function tidy(name) {
@@ -747,6 +749,7 @@ idarucizumab: Praxbind`;
     G03A: 'contraceptives', G03B: 'androgens', G03C: 'estrogens-and-progestins', G03D: 'estrogens-and-progestins',
     G02A: 'uterotonics', G02CA: 'tocolytics',
     J07: 'vaccines', L04: 'immunosuppressants', L01: 'antineoplastics', L02: 'antineoplastics',
+    V03AB: 'antidotes-and-reversal-agents',
     S01E: 'glaucoma-agents', A11: 'vitamins-and-minerals', A12: 'electrolyte-replacements',
   };
 
