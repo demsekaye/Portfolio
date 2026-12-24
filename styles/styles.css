@@ -1002,7 +1002,12 @@ mark {
   max-height: 180px;
 }
 
-.bold-button {
+.format-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.format-button {
   width: 30px;
   height: 28px;
   margin-bottom: 6px;
@@ -1015,7 +1020,7 @@ mark {
   cursor: pointer;
 }
 
-.bold-button:hover {
+.format-button:hover {
   background: #DCE8F6;
 }
 
@@ -1155,7 +1160,14 @@ mark {
   overflow-wrap: anywhere;
 }
 
-/* Details that come from the classification: white with a dashed outline. */
+/* Details taken from the classification: white with a dashed outline. */
+.note.from-class,
+.source-key .from-class {
+  border: 1px dashed #8FA9CC;
+  background: #fff;
+  color: #3F5470;
+}
+
 .inherited {
   margin: 8px 0;
 }
@@ -1170,29 +1182,7 @@ mark {
   color: #3D6FB4;
 }
 
-.inherited-note {
-  margin: 0 0 6px;
-  color: #3F5470;
-  font-size: 14px;
-  white-space: pre-wrap;
-}
-
-.inherited .note,
-.source-key .from-class {
-  border: 1px dashed #8FA9CC;
-  background: #fff;
-  color: #3F5470;
-}
-
 .inherited .note {
   margin-bottom: 6px;
   font-size: 15px;
-}
-
-.inherited .note.from-ati {
-  border-left: 3px solid #D9A441;
-}
-
-.list-title {
-  margin-top: 24px;
 }
