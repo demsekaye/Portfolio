@@ -248,7 +248,7 @@ window.nursingNotes = (function () {
   async function allClassesPage(isCurrent) {
     let meds = null;
     const reload = async () => {
-      const found = await run(db.from('medications').select('id, name, brand, classification'));
+      const found = await run(db.from('medications').select('id, name, brand, classification').eq('is_class', false));
       if (!isCurrent()) return;
       meds = found.sort((a, b) => a.name.localeCompare(b.name));
       showCounts(meds);
@@ -433,10 +433,13 @@ window.nursingNotes = (function () {
   // ---- One classification ----
 
   async function classPage(slug) {
-    const [meds, saved] = await Promise.all([
-      run(db.from('medications').select('id, name, brand').eq('classification', slug)),
+    const [meds, saved, details] = await Promise.all([
+      run(db.from('medications').select('id, name, brand').eq('classification', slug).eq('is_class', false)),
       run(db.from('classification_notes').select('note, note_starred').eq('classification', slug).maybeSingle()),
+      loadClassDetails(slug),
     ]);
+    const panel = sidePanel();
+    openPanel = panel;
     const about = saved || { note: null, note_starred: false };
     const classNote = visibleNote(about, 'classification', (changes) =>
       run(db.from('classification_notes').upsert({ classification: slug, ...about, ...changes }, { onConflict: 'user_id,classification' }).select('classification').single()));
@@ -474,6 +477,8 @@ window.nursingNotes = (function () {
       crumbs(['Medication Classifications', '#/']),
       el('h2', { textContent: classNames[slug] }),
       ...classNote,
+      ...classBoxes(slug, details, panel),
+      el('h3', { className: 'list-title', textContent: 'Medications' }),
       ...(viewing ? [] : [form, errorLine]), empty, list,
     ];
   }
@@ -526,7 +531,7 @@ window.nursingNotes = (function () {
 
   // Images that save right away, shown one at a time. `owner` holds the list,
   // `save` stores it, and `keepLast` may give a reason not to remove the last.
-  function gallery(owner, save, { changed, keepLast } = {}) {
+  function gallery(owner, save, { changed, keepLast, readOnly = viewing } = {}) {
     const status = el('p', { className: 'nothing' });
     status.setAttribute('role', 'status');
     const errorLine = errorText();
@@ -557,7 +562,7 @@ window.nursingNotes = (function () {
         next.classList.add('next');
         frame.append(previous, next, el('span', { className: 'image-count', textContent: `${shown + 1} / ${total}` }));
       }
-      if (!viewing) {
+      if (!readOnly) {
         const remove = iconButton('remove', 'Remove image', () => removeImage(path));
         remove.classList.add('remove');
         frame.append(remove);
@@ -586,7 +591,7 @@ window.nursingNotes = (function () {
 
     draw();
     const nodes = { frame, messages: [status, errorLine] };
-    if (viewing) return { ...nodes, tools: [], add: null };
+    if (readOnly) return { ...nodes, tools: [], add: null };
 
     const tools = el('span', { className: 'note-tools' });
     let busy = false;
@@ -623,6 +628,11 @@ window.nursingNotes = (function () {
     return { ...nodes, tools: [tools], add };
   }
 
+  // Details that come from the classification are changed on its page, not here.
+  function locked(note) {
+    return viewing || Boolean(note.inherited);
+  }
+
   // The panel on the right with a detail's longer note and its images.
   // `pasteOnPage` takes a pasted image while the panel is closed.
   function sidePanel(pasteOnPage) {
@@ -652,10 +662,10 @@ window.nursingNotes = (function () {
     function readNote() {
       const { note } = current;
       noteArea.replaceChildren();
-      if (viewing && !note.long_note) return;
+      if (locked(note) && !note.long_note) return;
       noteArea.append(el('h4', { textContent: 'Longer note' }));
       if (note.long_note) noteArea.append(el('p', { className: 'long-text' }, ...withBold(note.long_note)));
-      if (!viewing) noteArea.append(button(note.long_note ? 'Edit longer note' : 'Add longer note', 'button quiet', () => writeNote(true)));
+      if (!locked(note)) noteArea.append(button(note.long_note ? 'Edit longer note' : 'Add longer note', 'button quiet', () => writeNote(true)));
     }
 
     function writeNote(focus) {
@@ -690,6 +700,7 @@ window.nursingNotes = (function () {
         (paths) => run(db.from('medication_notes').update({ images: paths }).eq('id', note.id).select('id').single()),
         {
           changed: refresh,
+          readOnly: locked(note),
           keepLast: () => !note.body && 'This detail has no text. Add some before removing its only image, or delete the detail.',
         });
       imageArea.replaceChildren(images.frame, ...images.messages);
@@ -717,7 +728,7 @@ window.nursingNotes = (function () {
             iconButton('close', 'Close', () => { if (okToLeave()) close(); })),
           el('h3', { textContent: note.body || 'Image' }),
           imageArea, noteArea);
-        if (viewing || note.long_note || note.images.length) readNote();
+        if (locked(note) || note.long_note || note.images.length) readNote();
         else writeNote(false);
         // The boxes may have moved to make room, so keep this one in sight.
         line.scrollIntoView({ block: 'nearest' });
@@ -742,9 +753,11 @@ window.nursingNotes = (function () {
     };
   }
 
-  function sectionBox(medId, section, label, notes, panel, about) {
-    const headingNote = visibleNote(about, 'box', (changes) =>
-      run(db.from('section_notes').upsert({ medication_id: medId, section, ...about, ...changes }, { onConflict: 'medication_id,section' }).select('section').single()), true);
+  // `getId` gives the row the details belong to. `fromClass`, on a medication's
+  // page, holds what its classification has for this box.
+  function sectionBox(getId, section, label, notes, panel, about, fromClass) {
+    const headingNote = visibleNote(about, 'box', async (changes) =>
+      run(db.from('section_notes').upsert({ medication_id: await getId(), section, ...about, ...changes }, { onConflict: 'medication_id,section' }).select('section').single()), true);
     // The note shows while the mouse is on the heading. Without a mouse, tapping
     // the icon shows and hides it.
     const head = el('div', { className: 'section-head' });
@@ -760,13 +773,13 @@ window.nursingNotes = (function () {
     const list = el('div');
     const footer = el('div');
 
-    function save(values) {
+    async function save(values) {
       return run(db.from('medication_notes')
-        .insert({ medication_id: medId, section, ...values }).select(NOTE_FIELDS).single());
+        .insert({ medication_id: await getId(), section, ...values }).select(NOTE_FIELDS).single());
     }
 
     // One detail with its subdetails under it. Subdetails do not nest further.
-    function noteRow(note) {
+    function noteRow(note, all = notes) {
       const isSub = Boolean(note.parent_id);
       const line = el('div');
       const errorLine = errorText();
@@ -776,7 +789,7 @@ window.nursingNotes = (function () {
 
       function view() {
         const selected = line.classList.contains('selected');
-        const canOpen = Boolean(note.long_note) || note.images.length > 0 || !viewing;
+        const canOpen = Boolean(note.long_note) || note.images.length > 0 || !locked(note);
         const open = () => panel.open(note, line, label, view);
         const sourceName = SOURCES.find(([value]) => value === note.source)[1];
 
@@ -808,7 +821,7 @@ window.nursingNotes = (function () {
         line.classList.toggle('can-open', canOpen);
         line.classList.toggle('selected', selected);
         line.replaceChildren(
-          ...(viewing ? [] : [el('div', { className: 'note-tools' },
+          ...(locked(note) ? [] : [el('div', { className: 'note-tools' },
             starButton(note.starred, toggleStar),
             ...(isSub ? [] : [iconButton('add', 'Add subdetail', addSub)]),
             iconButton('edit', 'Edit', edit),
@@ -866,7 +879,7 @@ window.nursingNotes = (function () {
       }
 
       view();
-      notes.filter((other) => other.parent_id === note.id).forEach((sub) => subs.append(noteRow(sub)));
+      all.filter((other) => other.parent_id === note.id).forEach((sub) => subs.append(noteRow(sub, all)));
       return row;
     }
 
@@ -892,8 +905,70 @@ window.nursingNotes = (function () {
 
     notes.filter((note) => !note.parent_id).forEach((note) => list.append(noteRow(note)));
     if (!viewing) showAddButton();
-    box.append(list, footer);
+    box.append(list);
+    if (fromClass?.notes.length || fromClass?.about.note) {
+      box.append(el('div', { className: 'inherited' },
+        el('p', { className: 'inherited-from' }, 'From ', el('a', { href: `#/${fromClass.slug}`, textContent: classNames[fromClass.slug] })),
+        ...(fromClass.about.note ? [el('p', { className: 'inherited-note' }, ...withBold(fromClass.about.note))] : []),
+        ...fromClass.notes.filter((note) => !note.parent_id).map((note) => noteRow(note, fromClass.notes))));
+    }
+    box.append(footer);
     return box;
+  }
+
+  // The details and heading notes of a medication, or of a classification.
+  async function loadDetails(id) {
+    const [notes, headingNotes] = id ? await Promise.all([
+      run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
+      run(db.from('section_notes').select('section, note, note_starred').eq('medication_id', id)),
+    ]) : [[], []];
+    await pictures.prepare(notes.flatMap((note) => note.images));
+    return {
+      id,
+      notes: (key) => notes.filter((note) => note.section === key),
+      about: (key) => {
+        const { note = null, note_starred = false } = headingNotes.find((each) => each.section === key) || {};
+        return { note, note_starred };
+      },
+      has: (key) => notes.some((note) => note.section === key) || headingNotes.some((each) => each.section === key && each.note),
+      inherit: () => notes.forEach((note) => { note.inherited = true; }),
+    };
+  }
+
+  async function loadClassDetails(slug) {
+    const row = await run(db.from('medications').select('id').eq('classification', slug).eq('is_class', true).maybeSingle());
+    return loadDetails(row?.id);
+  }
+
+  // The boxes on a classification's page. Only ones with something in them show
+  // until the button asks for all, so the medications stay near the top.
+  function classBoxes(slug, details, panel) {
+    let id = details.id;
+    // The hidden row is made the first time something is written.
+    const getId = async () => {
+      if (!id) {
+        id = (await run(db.from('medications')
+          .insert({ classification: slug, name: `(${classNames[slug]})`, brand: '', is_class: true }).select('id').single())).id;
+      }
+      return id;
+    };
+    const boxes = SECTIONS.filter(([key]) => key !== 'dose' || slug !== HERBAL || details.has(key))
+      .map(([key, label]) => sectionBox(getId, key, label, details.notes(key), panel, details.about(key)));
+    const holder = el('div', { className: 'med-layout' });
+    let all = false;
+    const toggle = button('', 'link-button', () => {
+      all = !all;
+      draw();
+    });
+
+    function draw() {
+      const shown = all ? boxes : boxes.filter((box) => box.querySelector('.note, .med-note.filled, form'));
+      toggle.textContent = all ? 'Hide empty boxes' : '+ Details for this classification';
+      holder.replaceChildren(...(shown.length ? [columns(shown)] : []), panel.node);
+    }
+
+    draw();
+    return [...(viewing ? [] : [toggle]), holder];
   }
 
   // Puts boxes in columns, each new box under the shortest one, so boxes of
@@ -919,22 +994,19 @@ window.nursingNotes = (function () {
   }
 
   async function medPage(slug, id) {
-    const [med, notes, headingNotes] = await Promise.all([
-      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred, images, other_classifications').eq('id', id).eq('classification', slug).maybeSingle()),
-      run(db.from('medication_notes').select(NOTE_FIELDS).eq('medication_id', id).order('created_at')),
-      run(db.from('section_notes').select('section, note, note_starred').eq('medication_id', id)),
+    const [med, details, shared] = await Promise.all([
+      run(db.from('medications').select('id, name, brand, routes, starred_routes, route_notes, note, note_starred, images, other_classifications').eq('id', id).eq('classification', slug).eq('is_class', false).maybeSingle()),
+      loadDetails(id),
+      loadClassDetails(slug),
     ]);
+    shared.inherit();
     const trail = crumbs(['Medication Classifications', '#/'], [classNames[slug], '#/' + slug]);
-    await pictures.prepare([...(med?.images || []), ...notes.flatMap((note) => note.images)]);
     if (!med) return [trail, el('p', { textContent: 'This medication was not found.' })];
+    await pictures.prepare(med.images);
 
     // A dose written before a medication was moved here still shows.
     // Someone who cannot edit only sees boxes that have something in them.
-    const aboutSection = (key) => {
-      const { note = null, note_starred = false } = headingNotes.find((each) => each.section === key) || {};
-      return { note, note_starred };
-    };
-    const sections = SECTIONS.filter(([key]) => notes.some((note) => note.section === key) || aboutSection(key).note
+    const sections = SECTIONS.filter(([key]) => details.has(key) || shared.has(key)
       || (!viewing && !(key === 'dose' && slug === HERBAL)));
     const photos = gallery(med, (images) =>
       run(db.from('medications').update({ images }).eq('id', id).select('id').single()));
@@ -1089,11 +1161,14 @@ window.nursingNotes = (function () {
     return [
       trail, photos.frame, heading, errorLine, ...photos.messages, routeLine, routeError, othersLine, noteLine, noteError,
       el('div', { className: 'source-key' },
-        ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label }))),
+        ...SOURCES.map(([value, label]) => el('span', { className: 'from-' + value, textContent: label })),
+        ...(SECTIONS.some(([key]) => shared.has(key))
+          ? [el('span', { className: 'from-class', textContent: 'From classification' })] : [])),
       el('div', { className: 'med-layout' },
         sections.length
           ? columns(sections.map(([key, label]) =>
-            sectionBox(id, key, label, notes.filter((note) => note.section === key), panel, aboutSection(key))))
+            sectionBox(async () => id, key, label, details.notes(key), panel, details.about(key),
+              { slug, notes: shared.notes(key), about: shared.about(key) })))
           : el('p', { className: 'nothing', textContent: 'No details yet.' }),
         panel.node),
     ];

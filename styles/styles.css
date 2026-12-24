@@ -1154,3 +1154,45 @@ mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Details that come from the classification: white with a dashed outline. */
+.inherited {
+  margin: 8px 0;
+}
+
+.inherited-from {
+  margin: 0 0 5px;
+  color: #5F7391;
+  font-size: 12.5px;
+}
+
+.inherited-from a {
+  color: #3D6FB4;
+}
+
+.inherited-note {
+  margin: 0 0 6px;
+  color: #3F5470;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.inherited .note,
+.source-key .from-class {
+  border: 1px dashed #8FA9CC;
+  background: #fff;
+  color: #3F5470;
+}
+
+.inherited .note {
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.inherited .note.from-ati {
+  border-left: 3px solid #D9A441;
+}
+
+.list-title {
+  margin-top: 24px;
+}
