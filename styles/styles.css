@@ -1,8 +1,21 @@
 
+/* Home page: folders centered, and the page grows when they need more rows. */
+.home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 12px;
+}
+
+/* Folders that don't fit in the row move to the next one. */
 .folders {
   display: flex;
-  justify-content: center;  
-  gap: 40px;               
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 40px);
 }
 
 
