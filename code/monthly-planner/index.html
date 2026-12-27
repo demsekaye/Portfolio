@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monthly Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="app">
+
+    <!-- ============ TOP BAR ============ -->
+    <header class="topbar">
+      <h1>Monthly Planner</h1>
+      <div class="month-nav">
+        <button id="prevMonth" class="nav-btn" title="Previous month">&#8592;</button>
+        <h2 id="monthLabel">Month Year</h2>
+        <button id="nextMonth" class="nav-btn" title="Next month">&#8594;</button>
+        <button id="todayBtn" class="today-btn">Today</button>
+      </div>
+    </header>
+
+    <!-- ============ MAIN LAYOUT ============ -->
+    <div class="main-layout">
+
+      <!-- ---- Sidebar ---- -->
+      <aside class="sidebar">
+
+        <div class="panel">
+          <h3>Task Types</h3>
+          <form id="taskTypeForm" class="task-type-form">
+            <input type="text" id="taskTypeName" placeholder="e.g. Work, Birthday..." required maxlength="30" />
+            <input type="color" id="taskTypeColor" value="#e0729f" title="Choose a color" />
+            <input type="text" id="taskTypeColorHex" class="hex-input" placeholder="#RRGGBB" maxlength="7" title="Or type a hex code" />
+            <select id="taskTypeCountsAs" title="Should tasks of this type add to a daily total?">
+              <option value="none">Not counted</option>
+              <option value="payment">Adds to Payments</option>
+              <option value="expense">Adds to Expenses</option>
+            </select>
+            <button type="submit" id="taskTypeSubmitBtn">Add</button>
+            <button type="button" id="cancelTypeEditBtn" class="type-form-cancel hidden">Cancel edit</button>
+          </form>
+          <div id="recentColorsRow" class="recent-colors hidden"></div>
+          <ul id="taskTypeList" class="task-type-list"></ul>
+        </div>
+
+        <div class="panel">
+          <h3>Monthly Summary</h3>
+          <div class="summary-line payment-line">
+            <span class="summary-label">Payments</span>
+            <span id="summaryPayment" class="summary-value">$0.00</span>
+          </div>
+          <div class="summary-line expense-line">
+            <span class="summary-label">Expenses</span>
+            <span id="summaryExpense" class="summary-value">($0.00)</span>
+          </div>
+          <div class="summary-line savings-line">
+            <span class="summary-label">Savings</span>
+            <span class="summary-value savings-input-wrap">
+              <span class="paren">(</span><input type="number" id="summarySavingsInput" step="0.01" placeholder="0.00" /><span class="paren">)</span>
+            </span>
+          </div>
+          <div class="summary-line balance-line">
+            <span class="summary-label">Balance Forward</span>
+            <span id="summaryBalance" class="summary-value">$0.00</span>
+          </div>
+        </div>
+
+        <div class="panel unresolved-panel">
+          <h3>Unresolved This Month</h3>
+          <ul id="unresolvedTaskList" class="unresolved-list"></ul>
+        </div>
+
+      </aside>
+
+      <!-- ---- Drag handle to resize the sidebar ---- -->
+      <div id="sidebarResizer" class="sidebar-resizer" title="Drag to resize"></div>
+
+      <!-- ---- Calendar ---- -->
+      <section class="calendar-section">
+        <div class="weekday-row">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div>
+          <div>Thu</div><div>Fri</div><div>Sat</div><div></div>
+        </div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- ============ ADD TASK MODAL ============ -->
+  <div id="taskModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 id="modalDateLabel">Add a task</h3>
+      <form id="addTaskForm">
+        <div id="modalFormFields">
+          <div class="field-row">
+            <label for="taskTypeSelect">Type</label>
+            <select id="taskTypeSelect"></select>
+          </div>
+
+          <div class="field-row">
+            <label for="taskText">Task</label>
+            <input type="text" id="taskText" placeholder="What do you need to do?" required maxlength="120" />
+          </div>
+
+          <div id="taskValueWrap" class="hidden">
+            <label for="taskValue">Value ($)</label>
+            <input type="number" id="taskValue" step="0.01" placeholder="0.00" />
+          </div>
+
+          <div id="repeatSection">
+            <label for="taskRepeat">Repeat</label>
+            <select id="taskRepeat">
+              <option value="none">Does not repeat</option>
+              <option value="weekly">Weekly</option>
+              <option value="biweekly">Every 2 weeks</option>
+              <option value="monthly">Monthly</option>
+            </select>
+
+            <div id="repeatEndWrap" class="hidden repeat-end-wrap">
+              <label for="taskRepeatEndDisplay">Ends on</label>
+              <div class="date-picker">
+                <button type="button" id="taskRepeatEndDisplay" class="date-picker-trigger">
+                  <span id="taskRepeatEndText" class="date-picker-text">Select date</span>
+                  <svg class="date-picker-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <line x1="3" y1="9.5" x2="21" y2="9.5" stroke="currentColor" stroke-width="1.6"/>
+                    <line x1="7" y1="3" x2="7" y2="7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="17" y1="3" x2="17" y2="7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <input type="hidden" id="taskRepeatEnd" />
+                <div id="repeatEndCalendarPanel" class="date-picker-panel hidden">
+                  <div class="date-picker-nav">
+                    <button type="button" id="repeatEndPrevMonth" class="date-picker-nav-btn" title="Previous month">&#8592;</button>
+                    <span id="repeatEndPanelLabel" class="date-picker-panel-label"></span>
+                    <button type="button" id="repeatEndNextMonth" class="date-picker-nav-btn" title="Next month">&#8594;</button>
+                  </div>
+                  <div class="date-picker-weekdays">
+                    <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                  </div>
+                  <div id="repeatEndCalendarGrid" class="date-picker-grid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions" id="taskModalMainActions">
+          <button type="button" id="deleteTaskBtn" class="btn-danger hidden">Delete</button>
+          <button type="button" id="cancelTaskBtn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="submitTaskBtn" class="btn-primary">Add Task</button>
+        </div>
+
+        <div id="deleteScopeActions" class="delete-scope-panel hidden">
+          <p class="delete-scope-label">This task repeats. Delete:</p>
+          <button type="button" id="deleteJustThisBtn" class="scope-option-btn">Just this one</button>
+          <button type="button" id="deleteFutureBtn" class="scope-option-btn">This &amp; all future occurrences</button>
+          <button type="button" id="deleteAllSeriesBtn" class="scope-option-btn">The entire series (past &amp; future)</button>
+          <button type="button" id="deleteScopeCancelBtn" class="scope-option-cancel">Never mind</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

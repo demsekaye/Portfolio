@@ -1199,3 +1199,73 @@ mark {
   margin-bottom: 6px;
   font-size: 15px;
 }
+
+/* Web Development: code of the Monthly Planner */
+.code-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.code-page h1 {
+  color: #1F3864;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.file-list {
+  margin: 0;
+  padding: 0;
+  border: 2px solid #1F3864;
+  border-radius: 6px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.file-list li + li {
+  border-top: 1px solid #C9D6E8;
+}
+
+.file-list a {
+  display: block;
+  padding: 10px 14px;
+  color: #1F3864;
+}
+
+.file-list a:hover,
+.file-list a:focus-visible {
+  background: #EAF2FB;
+}
+
+.code-box {
+  display: flex;
+  max-height: 80vh;
+  border: 2px solid #1F3864;
+  border-radius: 6px;
+  background: #F7FAFD;
+  overflow: auto;
+}
+
+.code-box pre {
+  margin: 0;
+  padding: 12px;
+  font: 13px/1.5 Consolas, Menlo, monospace;
+  tab-size: 2;
+}
+
+/* The numbers stay in place when long lines scroll sideways. */
+.code-box .line-numbers {
+  position: sticky;
+  left: 0;
+  flex: none;
+  height: max-content;
+  border-right: 1px solid #C9D6E8;
+  background: #EAF2FB;
+  color: #5F7391;
+  text-align: right;
+  user-select: none;
+}
+
+.code-box code {
+  font: inherit;
+}
