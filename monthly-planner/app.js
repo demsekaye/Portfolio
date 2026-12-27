@@ -1,7 +1,8 @@
 /* ============================================================
    Monthly Planner — app.js
-   All data is saved in the browser's localStorage under STORAGE_KEY,
-   so it stays put between visits on the same browser/device.
+   Data is saved in the browser's localStorage under STORAGE_KEY, so it
+   stays put between visits on the same browser/device. While someone is
+   logged in, account.js saves it to their account instead.
    ============================================================ */
 
 const STORAGE_KEY = "monthlyPlannerData_v1";
@@ -50,22 +51,44 @@ function loadData() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultData();
     const parsed = JSON.parse(raw);
-    if (!parsed.taskTypes || !parsed.days) return defaultData();
-    if (!parsed.recentColors) parsed.recentColors = [];
-    if (!parsed.monthlySavings) parsed.monthlySavings = {};
-    if (!parsed.sidebarWidth) parsed.sidebarWidth = 280;
-    if (!parsed.seriesEndDates) parsed.seriesEndDates = {};
-    if (parsed.lastUsedTypeId === undefined) parsed.lastUsedTypeId = null;
-    parsed.taskTypes.forEach((t) => { if (!t.countsAs) t.countsAs = "none"; });
-    return parsed;
+    return fillMissingFields(parsed);
   } catch (e) {
     console.warn("Could not read saved planner data, starting fresh.", e);
     return defaultData();
   }
 }
 
+// Fills in fields that planners saved by older versions don't have.
+function fillMissingFields(parsed) {
+  if (!parsed.taskTypes || !parsed.days) return defaultData();
+  if (!parsed.recentColors) parsed.recentColors = [];
+  if (!parsed.monthlySavings) parsed.monthlySavings = {};
+  if (!parsed.sidebarWidth) parsed.sidebarWidth = 280;
+  if (!parsed.seriesEndDates) parsed.seriesEndDates = {};
+  if (parsed.lastUsedTypeId === undefined) parsed.lastUsedTypeId = null;
+  parsed.taskTypes.forEach((t) => { if (!t.countsAs) t.countsAs = "none"; });
+  return parsed;
+}
+
+// Set by account.js while someone is logged in.
+let accountSave = null;
+
 function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  if (accountSave) accountSave();
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Switches the page to another planner: on log in, on log out, or when a
+// newer copy arrives from the account.
+function showData(newData) {
+  data = fillMissingFields(newData);
+  backfillSeriesEndDates();
+  closeTaskModal();
+  cancelEditTaskType();
+  applySidebarWidth(data.sidebarWidth);
+  renderTaskTypes();
+  renderRecentColors();
+  renderCalendar();
 }
 
 function uid() {

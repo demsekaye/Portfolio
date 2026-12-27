@@ -22,7 +22,18 @@
         <button id="nextMonth" class="nav-btn" title="Next month">&#8594;</button>
         <button id="todayBtn" class="today-btn">Today</button>
       </div>
+      <div class="account">
+        <span id="saveStatus" class="save-status" role="status"></span>
+        <button type="button" id="logInBtn" class="today-btn">Log in</button>
+        <button type="button" id="logOutBtn" class="today-btn hidden">Log out</button>
+      </div>
     </header>
+
+    <div id="accountNotice" class="account-notice hidden" role="status">
+      <span id="accountNoticeText"></span>
+      <button type="button" id="noticeAddBtn" class="btn-primary hidden">Add to my account</button>
+      <button type="button" id="noticeCloseBtn" class="btn-secondary">Close</button>
+    </div>
 
     <!-- ============ MAIN LAYOUT ============ -->
     <div class="main-layout">
@@ -168,6 +179,27 @@
     </div>
   </div>
 
+  <!-- ============ LOG IN MODAL ============ -->
+  <div id="logInModal" class="modal-overlay hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="logInTitle">
+      <h3 id="logInTitle">Log in</h3>
+      <form id="logInForm">
+        <label for="logInEmail">Email</label>
+        <input type="email" id="logInEmail" autocomplete="username" required />
+        <label for="logInPassword">Password</label>
+        <input type="password" id="logInPassword" autocomplete="current-password" required />
+        <p id="logInMessage" class="log-in-message" role="status"></p>
+        <button type="button" id="forgotPasswordBtn" class="forgot-password">Forgot password?</button>
+        <div class="modal-actions">
+          <button type="button" id="cancelLogInBtn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="submitLogInBtn" class="btn-primary">Log in</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script src="../scripts/vendor/supabase-2.121.0.js"></script>
+  <script src="account.js"></script>
 </body>
 </html>
