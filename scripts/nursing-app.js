@@ -1,7 +1,8 @@
 // The Nursing page after logging in.
 // Addresses: "#/" is the start, "#/notes" lists the categories,
-// "#/notes/<category>" lists its topics, "#/notes/<category>/<topic>" opens
-// one of them, "#/games" lists the games and "#/games/<game>" plays one.
+// "#/notes/<category>" lists its sections, "#/notes/<category>/<section>"
+// lists the topics of one, and "/<topic>" after that opens one of them.
+// "#/games" lists the games and "#/games/<game>" plays one.
 // The notes and the game questions are private, so they come from Supabase.
 window.nursingApp = (function () {
   const page = document.getElementById('nursing-page');
@@ -37,7 +38,7 @@ window.nursingApp = (function () {
   }
 
   const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const topicLink = (topic) => `#/notes/${slug(topic.category)}/${topic.slug}`;
+  const topicLink = (topic) => `#/notes/${slug(topic.category)}/${slug(topic.section)}/${topic.slug}`;
   const findTopic = (name) => topics.find((topic) => topic.slug === name);
 
   function heading(text) {
@@ -134,45 +135,48 @@ window.nursingApp = (function () {
       found.sort((a, b) => inTitle(b) - inTitle(a));
       results.replaceChildren(
         el('p', { className: 'quiet-text', role: 'status', textContent: found.length === 1 ? '1 topic' : `${found.length} topics` }),
-        ...found.map((topic) => topicBox(topic, topic.category)));
+        ...found.map((topic) => topicBox(topic, `${topic.category} · ${topic.section}`)));
     });
     return input;
   }
 
   function notesHome() {
     const results = el('div', { hidden: true });
-    const names = [...new Set(topics.map((topic) => topic.category))];
-    const list = el('ul', { className: 'cards' }, ...names.map((name) => {
-      const count = topics.filter((topic) => topic.category === name).length;
-      return el('li', {}, el('a', { className: 'card', href: `#/notes/${slug(name)}` },
-        picture(PICTURES[name] || '📖'),
-        el('strong', { textContent: name }),
-        el('span', { className: 'count', textContent: `${count} ${count === 1 ? 'topic' : 'topics'}` })));
-    }));
+    const list = groupCards(topics, 'category', '#/notes', PICTURES);
     return [crumbs(['Nursing', '#/']), heading('Notes'), searchBox(results, list), results, list];
   }
 
-  function category(name, openTopic) {
-    const own = topics.filter((topic) => slug(topic.category) === name);
-    if (!own.length) return null;
-    const sections = [...new Set(own.map((topic) => topic.section))];
-    const parts = sections.map((title) => el('section', { id: `section-${slug(title)}` },
-      el('h2', { textContent: title, tabIndex: -1 }),
-      ...own.filter((topic) => topic.section === title).map((topic) => topicBox(topic, topic.tag))));
-    const jump = sections.length < 2 ? null : el('div', { className: 'jump' }, ...sections.map((title, i) =>
-      button(title, 'chip', () => {
-        parts[i].scrollIntoView();
-        parts[i].querySelector('h2').focus({ preventScroll: true });
-      })));
-    const all = button('Open all', 'button quiet', () => {
+  // Cards for the groups that a list of topics falls into.
+  function groupCards(list, key, href, look) {
+    const names = [...new Set(list.map((topic) => topic[key]))];
+    return el('ul', { className: 'cards' }, ...names.map((name) => {
+      const count = list.filter((topic) => topic[key] === name).length;
+      return el('li', {}, el('a', { className: `card ${look ? '' : 'small'}`, href: `${href}/${slug(name)}` },
+        look ? picture(look[name] || '📖') : null,
+        el('strong', { textContent: name }),
+        el('span', { className: 'count', textContent: `${count} ${count === 1 ? 'topic' : 'topics'}` })));
+    }));
+  }
+
+  function category(own) {
+    const { category: name } = own[0];
+    return [crumbs(['Nursing', '#/'], ['Notes', '#/notes']), heading(name),
+      groupCards(own, 'section', `#/notes/${slug(name)}`)];
+  }
+
+  function section(own, openTopic) {
+    const { category: name, section: title } = own[0];
+    const all = own.length < 2 ? null : button('Open all', 'button quiet', () => {
       const boxes = [...page.querySelectorAll('.topic')];
       const open = boxes.some((box) => !box.open);
       boxes.forEach((box) => { box.open = open; });
       all.textContent = open ? 'Close all' : 'Open all';
     });
+    const boxes = own.map((topic) => topicBox(topic, topic.tag));
+    if (own.length === 1) boxes[0].open = true;
     return {
-      nodes: [crumbs(['Nursing', '#/'], ['Notes', '#/notes']),
-        heading(own[0].category), jump, el('div', { className: 'actions' }, all), ...parts],
+      nodes: [crumbs(['Nursing', '#/'], ['Notes', '#/notes'], [name, `#/notes/${slug(name)}`]),
+        heading(title), all && el('div', { className: 'actions' }, all), ...boxes],
       then() {
         const box = openTopic && document.getElementById(`topic-${openTopic}`);
         if (!box) return false;
@@ -217,7 +221,7 @@ window.nursingApp = (function () {
     const current = visit;
     leavePage?.();
     leavePage = null;
-    const [area, name, topic] = location.hash.replace(/^#\/?/, '').split('/');
+    const [area, name, part, topic] = location.hash.replace(/^#\/?/, '').split('/');
     if (area !== 'notes' && area !== 'games') {
       show(startPage(), null, moveFocus);
       return;
@@ -235,9 +239,18 @@ window.nursingApp = (function () {
       if (current !== visit) return;
     }
     if (area === 'notes') {
-      const found = name && category(name, topic);
-      if (found) show(found.nodes, found.then, moveFocus);
-      else show(notesHome(), null, moveFocus);
+      const inCategory = topics.filter((item) => slug(item.category) === name);
+      const inSection = inCategory.filter((item) => slug(item.section) === part);
+      const older = !inSection.length && part && findTopic(part);
+      if (older) {
+        // Links from before sections had their own pages end with the topic.
+        location.replace(topicLink(older));
+      } else if (inSection.length) {
+        const found = section(inSection, topic);
+        show(found.nodes, found.then, moveFocus);
+      } else {
+        show(inCategory.length ? category(inCategory) : notesHome(), null, moveFocus);
+      }
       return;
     }
     const game = window.nursingGames.open(name, { data: games, el, button, heading, crumbs, picture, findTopic, topicLink });
