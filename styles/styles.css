@@ -40,15 +40,11 @@
   text-align: center;
 }
 
-/* Nursing page: medication classification boxes */
+/* Nursing page: boxes that open a category or a game */
 .med-page {
   max-width: 1000px;
   margin: 0 auto;
   padding: 16px;
-}
-
-.med-page h3 {
-  margin: 32px 0 12px;
 }
 
 .med-grid {
@@ -74,7 +70,7 @@
   text-align: center;
   text-decoration: none;
   color: inherit;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .med-box:hover,
@@ -147,7 +143,7 @@
   cursor: pointer;
 }
 
-/* Nursing page: medications and notes */
+/* Nursing page: shared parts */
 .med-page h1,
 .med-page h2,
 .med-page h3,
@@ -155,11 +151,13 @@
   color: #1F3864;
 }
 
-.med-page h2 {
-  overflow-wrap: anywhere;
+.med-page h1:focus,
+.med-page h2:focus,
+.game:focus {
+  outline: none;
 }
 
-.crumbs a {
+.med-page a:not(.med-box, .folder-card) {
   color: #1F3864;
 }
 
@@ -167,31 +165,12 @@
   color: #A81C43;
 }
 
-.add-med {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 24px;
-}
-
-.add-med input {
-  flex: 1 1 200px;
-  max-width: 360px;
-}
-
-.med-page input,
-.med-page select,
-.med-page textarea {
-  box-sizing: border-box;
-  padding: 10px;
-  border: 2px solid #1F3864;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 16px;
+.log-out-row {
+  text-align: right;
 }
 
 .button {
-  padding: 8px 14px;
+  padding: 10px 16px;
   border: 2px solid #1F3864;
   border-radius: 6px;
   background: #1F3864;
@@ -205,517 +184,15 @@
   color: #1F3864;
 }
 
-.button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.source-key {
-  display: flex;
-  gap: 18px;
-  margin: 12px 0 16px;
-  font-size: 14px;
-}
-
-.source-key span {
-  padding: 1px 8px;
-  border-radius: 4px;
-}
-
-.section-grid {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.section-column {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.section-box {
-  padding: 16px 12px 12px;
-  border: 2px solid #1F3864;
-  border-radius: 6px;
-  box-shadow: inset 0 8px 0 #5B8FD1;
-}
-
-.section-box h3 {
-  margin: 4px 0 8px;
-}
-
-.note {
-  position: relative;
-  margin: 0 0 8px;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.note p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.note.can-open p {
-  cursor: pointer;
-}
-
-.note.selected {
-  outline: 2px solid #5B8FD1;
-}
-
-.subnotes {
-  margin-left: 16px;
-}
-
-.subnotes .note {
-  margin-bottom: 6px;
-  padding: 2px 8px;
-  font-size: 13.5px;
-}
-
-.side-panel h4 {
-  margin: 0 0 6px;
-  color: #1F3864;
-}
-
-/* One image at a time, with the arrows on top of its sides. */
-.image-frame {
-  position: relative;
-  margin-bottom: 14px;
-  border: 1px solid #C9D6E8;
-  border-radius: 4px;
-  background: #F7FAFD;
-}
-
-.enlarge {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: zoom-in;
-}
-
-.enlarge img {
-  display: block;
-  min-height: 60px;
-  max-width: 100%;
-  max-height: 260px;
-  margin: 0 auto;
-}
-
-.image-frame .icon-button {
-  position: absolute;
-  background: rgb(255 255 255 / 85%);
-  box-shadow: 0 0 0 1px #B4C2D6;
-}
-
-.image-frame .previous,
-.image-frame .next {
-  top: 50%;
-  width: 28px;
-  height: 36px;
-  padding: 6px;
-  transform: translateY(-50%);
-}
-
-.image-frame .previous {
-  left: 4px;
-}
-
-.image-frame .next {
-  right: 4px;
-}
-
-.image-frame .remove {
-  top: 4px;
-  right: 4px;
-}
-
-.image-count {
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  padding: 0 7px;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 85%);
-  color: #1F3864;
-  font-size: 12px;
-  transform: translateX(-50%);
-}
-
-.image-viewer {
-  box-sizing: border-box;
-  max-width: 96vw;
-  max-height: 96dvh;
-  padding: 10px;
-  border: 0;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.image-viewer::backdrop {
-  background: rgb(15 28 50 / 75%);
-}
-
-.image-viewer img {
-  display: block;
-  max-width: 100%;
-  max-height: calc(96dvh - 76px);
-  margin: 0 auto 10px;
-}
-
-.section-box .button.quiet {
-  margin-top: 6px;
-}
-
-.section-box .error,
-.side-panel .error {
-  margin: 4px 0;
-}
-
-.med-page .error:empty {
-  display: none;
-}
-
-/* Small icons in the corner of each detail. */
-.note-tools {
-  display: flex;
-}
-
-.note .note-tools {
-  float: right;
-  margin: -2px -5px 0 4px;
-}
-
-.icon-button {
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #5F7391;
-  cursor: pointer;
-}
-
-.icon-button:hover,
-.icon-button:focus-visible {
-  background: #DCE8F6;
-  color: #1F3864;
-}
-
-.icon {
-  display: block;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mark {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  vertical-align: -1px;
-  color: #5F7391;
-}
-
-/* With a mouse, the icons take no room and appear on hover. */
-@media (hover: hover) {
-  .note .note-tools {
-    position: absolute;
-    top: 1px;
-    right: 2px;
-    float: none;
-    margin: 0;
-    border-radius: 6px;
-    background: #fff;
-    opacity: 0;
-  }
-
-  .note:hover .note-tools,
-  .note .note-tools:focus-within {
-    opacity: 1;
-  }
-}
-
-/* The longer note, previewed under a detail while the mouse is on it. */
-.hover-note {
-  position: absolute;
-  z-index: 5;
-  top: 100%;
-  left: 0;
-  right: 0;
-  max-height: 220px;
-  margin-top: 4px;
-  padding: 8px 10px;
-  overflow: hidden;
-  border: 1px solid #1F3864;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 4px 14px rgb(31 56 100 / 20%);
-  font-size: 15px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  visibility: hidden;
-}
-
-@media (hover: hover) {
-  .note:hover .hover-note {
-    visibility: visible;
-    transition: visibility 0s 0.3s;
-  }
-
-  .note.selected .hover-note,
-  .note:has(.note-tools:hover) .hover-note {
-    visibility: hidden;
-  }
-}
-
-/* The panel on the right with the full longer note. */
-.med-layout {
-  display: flex;
-  align-items: flex-start;
   gap: 12px;
+  margin-top: 20px;
 }
 
-.med-layout .section-grid {
-  flex: 1;
-  min-width: 0;
-}
-
-.med-page:has(.side-panel:not([hidden])) {
-  max-width: 1360px;
-}
-
-.side-panel {
-  position: sticky;
-  top: 12px;
-  flex: 0 0 340px;
-  box-sizing: border-box;
-  max-height: calc(100dvh - 24px);
-  padding: 14px;
-  overflow-y: auto;
-  border: 2px solid #1F3864;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.side-panel h3 {
-  margin: 6px 0 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.side-panel .note-form textarea {
-  min-height: 160px;
-  margin-bottom: 10px;
-}
-
-.panel-top {
-  display: flex;
-  align-items: center;
-}
-
-.panel-label {
-  flex: 1;
+.quiet-text {
   color: #5F7391;
-  font-size: 14px;
-}
-
-.long-text {
-  margin: 0 0 14px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* No room on the right on a phone, so the panel slides over the bottom. */
-@media (max-width: 760px) {
-  .side-panel {
-    position: fixed;
-    z-index: 10;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    max-height: 65dvh;
-    border-width: 2px 0 0;
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -4px 18px rgb(31 56 100 / 25%);
-  }
-
-  .med-page:has(.side-panel:not([hidden])) {
-    padding-bottom: 65dvh;
-  }
-}
-
-.nothing {
-  margin: 0;
-  color: #5F7391;
-}
-
-.brand {
-  display: block;
-  margin-top: 2px;
-  color: #5F7391;
-  font-size: 14px;
-  font-weight: normal;
-}
-
-h2 .brand {
-  font-size: 17px;
-}
-
-.med-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 18px 0;
-}
-
-.med-heading h2 {
-  margin: 0;
-}
-
-.med-heading .note-tools {
-  margin: 1px 0 0;
-}
-
-.med-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: 360px;
-}
-
-.med-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.page-tools {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.switch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.med-page .switch input {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 11px;
-  background: #B4C2D6;
-  appearance: none;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.med-page .switch input::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s;
-}
-
-.med-page .switch input:checked {
-  background: #1F3864;
-}
-
-.med-page .switch input:checked::before {
-  transform: translateX(16px);
-}
-
-/* The quiet difference between sources: a faint tint, plus a thin line for ATI. */
-.from-ati {
-  border-left: 3px solid #D9A441;
-}
-
-.note.from-uworld,
-.source-key .from-uworld {
-  background: #EDF4FC;
-}
-
-.note.from-ati,
-.source-key .from-ati {
-  background: #FDF9F0;
-}
-
-.note-form textarea {
-  display: block;
-  width: 100%;
-  min-height: 90px;
-  resize: vertical;
-}
-
-.source-choice {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0;
-  border: 0;
-}
-
-.source-choice label {
-  position: relative;
-  padding: 6px 14px;
-  border: 2px solid #C9D6E8;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.source-choice input {
-  position: absolute;
-  opacity: 0;
-}
-
-.source-choice label:has(:checked) {
-  border-color: #5B8FD1;
-  background: #EAF2FB;
-}
-
-.source-choice label.ati:has(:checked) {
-  border-color: #D9A441;
-  background: #FCF4E3;
-}
-
-.source-choice label:has(:focus-visible) {
-  outline: 2px solid #1F3864;
-  outline-offset: 2px;
 }
 
 .sr-only {
@@ -727,475 +204,326 @@ h2 .brand {
   white-space: nowrap;
 }
 
-.crumbs {
-  margin-top: 8px;
+/* The two icons shown after logging in, in the middle of the page. */
+.folders.start {
+  align-items: center;
+  min-height: calc(100dvh - 160px);
 }
 
-/* How many medications a classification has. */
-.count {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  min-width: 20px;
-  padding: 1px 5px;
+/* Nursing page: notes */
+.med-page input[type="search"] {
   box-sizing: border-box;
-  border-radius: 10px;
-  background: #DCE8F6;
-  color: #1F3864;
-  font-size: 13px;
+  width: 100%;
+  max-width: 480px;
+  margin-bottom: 20px;
+  padding: 10px;
+  border: 2px solid #1F3864;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
 }
 
-.add-med select {
-  flex: 0 1 250px;
-  min-width: 0;
-  background: #fff;
-  color: inherit;
+.med-box {
+  flex-direction: column;
+  gap: 4px;
 }
 
-#class-tools .add-med {
-  margin-bottom: 8px;
+.count {
+  color: #5F7391;
+  font-size: 14px;
 }
 
-#class-tools p {
-  margin: 0;
-}
-
-.added a {
-  color: #1F3864;
-}
-
-/* How a medication can be given. */
-.routes {
+.jump {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: -10px 0 10px;
+  gap: 8px;
 }
 
-.route {
-  padding: 1px 9px;
+.chip {
+  padding: 6px 12px;
   border: 1px solid #5B8FD1;
-  border-radius: 12px;
+  border-radius: 16px;
   background: #fff;
   color: #1F3864;
   font: inherit;
   font-size: 14px;
-}
-
-button.route {
   cursor: pointer;
 }
 
-button.pick {
-  padding: 3px 10px;
-  border-color: #B4C2D6;
+.chip:hover,
+.topic summary:hover {
+  background: #EAF2FB;
 }
 
-button.pick[aria-pressed="true"] {
-  border-color: #1F3864;
-  background: #1F3864;
-  color: #fff;
+.med-page section h2 {
+  margin: 32px 0 12px;
+  font-size: 21px;
 }
 
-.routes .link-button {
-  padding: 2px 0;
-  font-size: 14px;
-}
-
-.med-page .routes input {
-  width: 90px;
-  padding: 3px 8px;
-  border-width: 1px;
-}
-
-/* Stars mark what is likely to come up on questions. */
-mark {
-  padding: 0 2px;
-  border-radius: 2px;
-  background: #FFEE94;
-  color: inherit;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-.star-mark {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 4px;
-  vertical-align: -2px;
-}
-
-.star-mark,
-.icon-button.starred .icon {
-  fill: #F2B705;
-  stroke: #A87B00;
-}
-
-/* The note about the medication itself. */
-.med-note {
-  max-width: 760px;
-  margin-bottom: 14px;
-}
-
-.med-note.filled {
-  padding: 8px 12px;
-  border: 1px solid #C9D6E8;
+.topic {
+  margin-bottom: 8px;
+  border: 1px solid #B4C2D6;
   border-radius: 6px;
 }
 
-.med-note p {
-  margin: 0;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.topic[open] {
+  border-color: #1F3864;
 }
 
-.med-note .note-tools {
-  float: right;
-  margin: -3px -6px 0 8px;
-}
-
-.med-note > .link-button {
-  padding: 0;
-  font-size: 14px;
-}
-
-.med-note textarea {
-  margin-bottom: 10px;
-}
-
-/* Search, and the choice between classifications and all medications. */
-.find-med {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 16px 0;
-}
-
-.find-med input {
-  flex: 1 1 200px;
-  max-width: 360px;
-}
-
-.view-choices {
-  display: flex;
-}
-
-.view-choice {
-  padding: 8px 14px;
-  border: 2px solid #1F3864;
-  background: #fff;
+.topic summary {
+  padding: 12px;
+  border-radius: 6px;
   color: #1F3864;
-  font: inherit;
-  text-decoration: none;
   cursor: pointer;
 }
 
-.view-choice:not(:last-child) {
-  border-right: 0;
+.topic-title {
+  font-weight: bold;
 }
 
-.view-choice:first-child {
-  border-radius: 6px 0 0 6px;
+.topic-tag {
+  margin-left: 10px;
+  color: #5F7391;
+  font-size: 14px;
 }
 
-.view-choice:last-child {
-  border-radius: 0 6px 6px 0;
+.topic-body {
+  padding: 0 16px 8px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
 }
 
-.view-choice[aria-pressed="true"] {
-  background: #1F3864;
-  color: #fff;
+.topic-body ul,
+.topic-body ol {
+  margin: 8px 0;
+  padding-left: 22px;
 }
 
-/* All medications as a plain list. */
-.med-list {
+.topic-body li {
+  margin-bottom: 6px;
+}
+
+.topic-body mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #FFF0A8;
+}
+
+/* Notes that say the question's answer is out of date or wrong. */
+.topic-body .outdated {
+  margin: 10px 0 10px -22px;
+  padding: 8px 12px;
+  border-left: 3px solid #D9A441;
+  background: #FDF9F0;
+  list-style: none;
+}
+
+.table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.topic-body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.topic-body th,
+.topic-body td {
+  padding: 8px 10px;
+  border: 1px solid #C9D6E8;
+  text-align: left;
+  vertical-align: top;
+}
+
+.topic-body td div {
+  white-space: pre-line;
+}
+
+.topic-body thead th {
+  background: #EAF2FB;
+  color: #1F3864;
+}
+
+.topic-body tbody th {
+  font-weight: normal;
+}
+
+/* A table is too wide for a phone, so each row becomes a card. */
+@media (max-width: 640px) {
+  .topic-body thead {
+    display: none;
+  }
+
+  .topic-body table,
+  .topic-body tbody,
+  .topic-body tr,
+  .topic-body tbody th,
+  .topic-body td {
+    display: block;
+  }
+
+  .topic-body tr {
+    margin-bottom: 12px;
+    border: 1px solid #C9D6E8;
+    border-radius: 6px;
+  }
+
+  .topic-body tbody th,
+  .topic-body td {
+    border: 0;
+  }
+
+  .topic-body tbody th {
+    background: #EAF2FB;
+    font-weight: bold;
+  }
+
+  .topic-body td.empty {
+    display: none;
+  }
+
+  .topic-body td::before {
+    content: attr(data-label);
+    display: block;
+    color: #5F7391;
+    font-size: 14px;
+  }
+}
+
+/* Nursing page: games */
+.game-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.med-list li {
+.game-box {
+  height: 100%;
+  min-height: 120px;
+}
+
+.game {
+  max-width: 720px;
+}
+
+.question {
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.question.value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  padding: 5px 0;
-  border-bottom: 1px solid #E3EBF5;
-}
-
-.med-list a {
-  color: #1F3864;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.med-list a:hover .list-name {
-  text-decoration: underline;
-}
-
-.list-name {
-  text-transform: lowercase;
-}
-
-.med-list .brand {
-  display: inline;
-  margin: 0 0 0 6px;
-}
-
-.in-class {
-  color: #3D6FB4;
-  font-size: 13px;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 14px;
-}
-
-.filter {
-  padding: 3px 10px;
-  border: 1px solid #5B8FD1;
-  border-radius: 12px;
-  background: #EAF2FB;
-  color: #1F3864;
-  font: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-
-.filter[aria-pressed="false"] {
-  border-color: #C9D6E8;
-  background: #fff;
-  color: #5F7391;
-  text-decoration: line-through;
-}
-
-.filters .link-button {
-  margin-left: 6px;
-  padding: 2px 0;
-  font-size: 14px;
-}
-
-.route-note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-.route-note-input {
-  display: flex;
-  flex-basis: 100%;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-
-.med-page .routes .route-note-input input {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  max-width: 460px;
-}
-
-/* The medication's own image, above its name. */
-.med-photo {
-  width: 260px;
-  max-width: 100%;
-  margin: 14px 0 0;
-}
-
-.med-photo .enlarge img {
-  max-height: 180px;
-}
-
-.format-buttons {
-  display: flex;
-  gap: 6px;
-}
-
-.format-button {
-  width: 30px;
-  height: 28px;
-  margin-bottom: 6px;
-  border: 1px solid #B4C2D6;
+  padding: 24px 12px;
+  border: 2px solid #1F3864;
   border-radius: 6px;
-  background: #fff;
+  text-align: center;
+}
+
+.question.value strong {
   color: #1F3864;
-  font: inherit;
-  font-weight: bold;
-  cursor: pointer;
+  font-size: 32px;
 }
 
-.format-button:hover {
-  background: #DCE8F6;
-}
-
-.other-classes {
-  margin: 0 0 10px;
-  color: #5F7391;
-  font-size: 13.5px;
-}
-
-.other-classes:empty {
-  display: none;
-}
-
-/* A box's heading, with its own note under it. */
-.section-top {
+.score {
   display: flex;
-  align-items: center;
   justify-content: space-between;
 }
 
-.section-box .med-note {
-  margin-bottom: 8px;
-  font-size: 14px;
+.choices {
+  display: grid;
+  align-content: start;
+  gap: 10px;
 }
 
-.section-box .med-note:empty {
-  display: none;
+.choices.groups {
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
 }
 
-.section-head {
-  position: relative;
-}
-
-/* Darker lines mean there is a note, and a star means the note is starred. */
-.section-head:has(.med-note.filled) .section-top .icon-button {
-  background: #DCE8F6;
-  color: #1F3864;
-}
-
-.section-head:has(.med-note mark) h3::after {
-  content: " \2605";
-  color: #E0A100;
-}
-
-.section-box .med-note.filled {
-  position: absolute;
-  z-index: 6;
-  top: 100%;
-  right: 0;
-  left: 0;
-  margin: 0;
-  padding: 8px 10px;
-  border-color: #1F3864;
-  background: #fff;
-  box-shadow: 0 4px 14px rgb(31 56 100 / 20%);
-  visibility: hidden;
-}
-
-.section-head.open .med-note.filled,
-.section-head:has(.section-top :focus-visible) .med-note.filled,
-.section-box .med-note.filled:focus-within {
-  visibility: visible;
-}
-
-@media (hover: hover) {
-  .section-head:hover .med-note.filled {
-    visibility: visible;
-    transition: visibility 0s 0.15s;
+/* Four groups fit a phone better as two rows of two. */
+@media (max-width: 640px) {
+  .choices.groups:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-/* Vocabulary words in notes, and their definitions on hover. */
-.term {
-  text-decoration: underline dotted #3D6FB4 2px;
-  text-underline-offset: 3px;
-  cursor: help;
-}
-
-.term-pop {
-  position: fixed;
-  z-index: 20;
-  box-sizing: border-box;
-  max-width: min(320px, calc(100vw - 16px));
-  padding: 8px 12px;
+.choice {
+  min-width: 0;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 2px solid #5B8FD1;
   border-radius: 6px;
-  background: #1F3864;
-  box-shadow: 0 4px 14px rgb(31 56 100 / 30%);
-  color: #fff;
-  font-size: 14px;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-.note:has(.term:hover) .hover-note {
-  visibility: hidden;
-}
-
-.word-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 560px;
-}
-
-.word-form textarea {
-  min-height: 70px;
-  resize: vertical;
-}
-
-.word-form .error {
-  margin: 0;
-}
-
-.words {
-  margin: 0;
-}
-
-.word {
-  padding: 8px 0;
-  border-bottom: 1px solid #E3EBF5;
-}
-
-.word .note-tools {
-  float: right;
-}
-
-.word dt {
+  background: #fff;
   color: #1F3864;
+  font: inherit;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.choice:hover:enabled,
+.choice[aria-pressed="true"] {
+  background: #DCE8F6;
+}
+
+.choice[aria-pressed="true"] {
+  border-color: #1F3864;
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.choice.right {
+  border-color: #2E7D4F;
+  background: #E8F5EC;
+}
+
+.choice.wrong {
+  border-color: #A81C43;
+  background: #FCECF0;
+}
+
+.verdict {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
   font-weight: bold;
 }
 
-.word dd {
-  margin: 2px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.match-board {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
 }
 
-/* Details taken from the classification: white with a dashed outline. */
-.note.from-class,
-.source-key .from-class {
-  border: 1px dashed #8FA9CC;
-  background: #fff;
-  color: #3F5470;
+.match-board .choices {
+  grid-auto-rows: minmax(72px, 1fr);
+  align-content: stretch;
 }
 
-.inherited {
-  margin: 8px 0;
+.feedback {
+  margin-top: 16px;
+  padding: 4px 16px 16px;
+  border-left: 4px solid #2E7D4F;
+  background: #F3FAF5;
 }
 
-.inherited-from {
-  margin: 0 0 5px;
-  color: #5F7391;
-  font-size: 12.5px;
+.feedback.bad {
+  border-color: #A81C43;
+  background: #FDF5F7;
 }
 
-.inherited-from a {
-  color: #3D6FB4;
+.missed {
+  padding-left: 20px;
 }
 
-.inherited .note {
-  margin-bottom: 6px;
-  font-size: 15px;
+.missed li {
+  margin-bottom: 14px;
+  line-height: 1.4;
 }

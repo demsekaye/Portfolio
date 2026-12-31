@@ -49,12 +49,12 @@
     if (event === 'PASSWORD_RECOVERY') recovering = true;
     if (!session) {
       recovering = false;
-      window.nursingNotes.stop();
+      window.nursingApp.stop();
       if ($('view-forgot').hidden) show('login');
     } else {
       show(recovering ? 'new-password' : 'app');
       // Wait for this callback to finish before asking Supabase for data.
-      setTimeout(() => window.nursingNotes.start(client, session.user.id), 0);
+      setTimeout(() => window.nursingApp.start(client, session.user.id), 0);
     }
   });
 
