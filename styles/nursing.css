@@ -1,0 +1,796 @@
+/* The Nursing page: soft pastel pink, with everything in the middle. */
+@font-face {
+  font-family: Nunito;
+  src: url("../fonts/nunito.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+/* A card dragged past the side must not make the page wider. */
+html {
+  overflow-x: clip;
+}
+
+.nursing {
+  --page: #FFF5F8;
+  --card: #FFFFFF;
+  --blush: #FFE8EF;
+  --pink: #F9C5D5;
+  --pink-deep: #F2A3BC;
+  --ink: #5A2B40;
+  --soft-ink: #8A5469;
+  --good: #DDF3E4;
+  --good-ink: #22623F;
+  --bad: #FFDCE0;
+  --bad-ink: #A3243F;
+  --shadow: 0 6px 20px rgb(214 120 152 / 16%);
+  box-sizing: border-box;
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: clip;
+  background: linear-gradient(180deg, #FFE8EF 0, #FFF5F8 320px) no-repeat var(--page);
+  color: var(--ink);
+  font-family: Nunito, "Trebuchet MS", sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.nursing *,
+.nursing *::before {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.nursing a {
+  color: var(--ink);
+}
+
+.nursing :focus-visible {
+  outline: 3px solid #C2577C;
+  outline-offset: 2px;
+}
+
+.nursing h1:focus,
+.nursing h2:focus,
+.game:focus {
+  outline: none;
+}
+
+.nursing h1,
+.nursing h2,
+.nursing h3 {
+  margin: 0 0 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.nursing h1 {
+  font-size: 34px;
+}
+
+.nursing h2 {
+  font-size: 23px;
+}
+
+.nursing h3 {
+  font-size: 18px;
+}
+
+.med-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+  text-align: center;
+}
+
+.med-page p {
+  margin: 0 auto 16px;
+}
+
+.quiet-text,
+.count {
+  color: var(--soft-ink);
+}
+
+.med-page .error,
+.auth-message.error {
+  color: var(--bad-ink);
+}
+
+/* Buttons and links that look like buttons */
+.button,
+.auth-form button {
+  padding: 12px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pink);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.button:hover,
+.auth-form button:hover {
+  background: var(--pink-deep);
+}
+
+.button.quiet,
+.chip {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--pink);
+}
+
+.button.quiet:hover,
+.chip:hover {
+  background: var(--blush);
+}
+
+.button:disabled,
+.auth-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.link-button {
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--soft-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.log-out-row {
+  text-align: right;
+}
+
+.crumbs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.crumbs a {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  background: var(--pink);
+}
+
+/* Logging in */
+.auth-page {
+  max-width: 380px;
+  margin: 0 auto;
+  padding: 12vh 16px 16px;
+  text-align: center;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.auth-form label {
+  margin: 10px 0 4px;
+  font-weight: 700;
+}
+
+.auth-form input,
+.med-page input[type="search"] {
+  padding: 12px 18px;
+  border: 2px solid var(--pink);
+  border-radius: 999px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.auth-form button {
+  margin-top: 20px;
+}
+
+.auth-message {
+  min-height: 1.3em;
+  margin: 12px 0 0;
+}
+
+/* Cards that open something */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  display: flex;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 190px;
+  min-height: 150px;
+  padding: 18px 14px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  transition: translate 0.15s, background 0.15s;
+}
+
+.card:hover {
+  background: var(--blush);
+  translate: 0 -4px;
+}
+
+.picture {
+  font-size: 34px;
+  line-height: 1.2;
+}
+
+.count {
+  font-size: 15px;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: calc(100dvh - 180px);
+}
+
+.start-card img {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 6px;
+}
+
+.start-card strong {
+  font-size: 19px;
+}
+
+@media (max-width: 480px) {
+  .cards {
+    gap: 12px;
+  }
+
+  .cards > li {
+    flex: 0 0 calc(50% - 6px);
+  }
+
+  .card {
+    width: 100%;
+    min-height: 132px;
+    padding: 14px 8px;
+  }
+
+  .start-card {
+    width: calc(50% - 6px);
+  }
+}
+
+/* Notes */
+.med-page input[type="search"] {
+  width: 100%;
+  max-width: 460px;
+  margin-bottom: 24px;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.med-page section {
+  margin-top: 32px;
+}
+
+.topic {
+  max-width: 720px;
+  margin: 0 auto 10px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 2px 10px rgb(214 120 152 / 12%);
+}
+
+.topic summary {
+  padding: 14px 18px;
+  border-radius: 20px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.topic summary::-webkit-details-marker {
+  display: none;
+}
+
+.topic summary:hover,
+.topic[open] summary {
+  background: var(--blush);
+}
+
+.topic-title {
+  font-weight: 800;
+}
+
+.topic-tag {
+  display: block;
+  color: var(--soft-ink);
+  font-size: 14px;
+}
+
+/* Lists stay easy to read: the card is centered, its lines start at the left. */
+.topic-body {
+  padding: 10px 24px 14px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+  text-align: left;
+}
+
+.topic-body ul,
+.topic-body ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.topic-body li {
+  margin-bottom: 6px;
+}
+
+.topic-body li::marker {
+  color: #D9799A;
+}
+
+.topic-body mark {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #FFD3E0;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Notes that say the question's answer is out of date or wrong. */
+.topic-body .outdated {
+  margin: 12px 0 12px -22px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FFF6DF;
+  list-style: none;
+}
+
+.table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.topic-body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.topic-body th,
+.topic-body td {
+  padding: 10px;
+  border-bottom: 1px solid var(--pink);
+  text-align: left;
+  vertical-align: top;
+}
+
+.topic-body td div {
+  white-space: pre-line;
+}
+
+.topic-body tbody th {
+  font-weight: normal;
+}
+
+/* A table is too wide for a phone, so each row becomes a card. */
+@media (max-width: 640px) {
+  .topic-body {
+    padding: 8px 16px 12px;
+  }
+
+  .topic-body thead {
+    display: none;
+  }
+
+  .topic-body table,
+  .topic-body tbody,
+  .topic-body tr,
+  .topic-body tbody th,
+  .topic-body td {
+    display: block;
+  }
+
+  .topic-body tr {
+    margin-bottom: 12px;
+    overflow: hidden;
+    border: 2px solid var(--blush);
+    border-radius: 16px;
+  }
+
+  .topic-body tbody th,
+  .topic-body td {
+    border: 0;
+  }
+
+  .topic-body tbody th {
+    background: var(--blush);
+    font-weight: bold;
+  }
+
+  .topic-body td.empty {
+    display: none;
+  }
+
+  .topic-body td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--soft-ink);
+    font-size: 14px;
+  }
+}
+
+/* Games */
+.game-card {
+  width: 205px;
+}
+
+.game-card span:last-child {
+  font-size: 15px;
+}
+
+.progress {
+  max-width: 420px;
+  margin: 0 auto 28px;
+}
+
+.progress progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-top: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  appearance: none;
+}
+
+.progress progress::-webkit-progress-bar {
+  background: var(--card);
+}
+
+.progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--pink-deep);
+}
+
+.progress progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--pink-deep);
+}
+
+.game {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.question {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.big-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 110px;
+  margin: 0 auto 20px;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.big-card.value strong {
+  font-size: 34px;
+  line-height: 1.2;
+}
+
+.score {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  font-weight: 700;
+}
+
+.choices {
+  display: grid;
+  gap: 12px;
+}
+
+.choices.sets {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.choices.groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.choices.groups .choice {
+  flex: 1 1 96px;
+  min-height: 84px;
+}
+
+/* Four groups fit a phone better as two rows of two. */
+@media (max-width: 640px) {
+  .choices.groups:has(> :nth-child(4)) .choice {
+    flex-basis: 40%;
+  }
+}
+
+.choice {
+  min-width: 0;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 2px solid var(--pink);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.choice .count {
+  display: block;
+  font-weight: 400;
+}
+
+.choice:hover:enabled {
+  background: var(--blush);
+}
+
+.choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.choice[aria-pressed="true"],
+.choice.over {
+  border-color: #C2577C;
+  background: var(--pink);
+}
+
+.choice.right {
+  border-color: #7CC79A;
+  background: var(--good);
+  opacity: 1;
+}
+
+.choice.wrong {
+  border-color: #E58A9B;
+  background: var(--bad);
+  opacity: 1;
+}
+
+.verdict {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.right .verdict {
+  color: var(--good-ink);
+}
+
+.wrong .verdict {
+  color: var(--bad-ink);
+}
+
+/* Things that can be dragged */
+.draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: translate 0.2s, scale 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.draggable.dragging {
+  position: relative;
+  z-index: 5;
+  cursor: grabbing;
+  rotate: 2deg;
+  box-shadow: 0 12px 28px rgb(214 120 152 / 40%);
+  transition: none;
+}
+
+/* Tall enough for an explanation, so the cards stay in place. */
+.match-status {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 112px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.match-status.good {
+  background: var(--good);
+}
+
+.match-status.bad {
+  background: var(--bad);
+}
+
+@media (max-width: 640px) {
+  .match-status {
+    min-height: 124px;
+    font-size: 15px;
+  }
+
+  .match-board .choice {
+    padding: 6px 8px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+}
+
+/* A wide card shrinks around the finger, so the groups stay in view. */
+.big-card.dragging {
+  scale: 0.55;
+  opacity: 0.92;
+}
+
+.match-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.match-board .choices {
+  grid-auto-rows: minmax(68px, 1fr);
+  align-content: stretch;
+}
+
+.match-board .draggable {
+  background: var(--blush);
+}
+
+.match-board .draggable.wrong {
+  background: var(--bad);
+}
+
+.match-board .draggable.right {
+  background: var(--good);
+}
+
+/* A matched card gliding back must not catch the next drag. */
+.match-board .choice.done {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.match-board .draggable[aria-pressed="true"] {
+  background: var(--pink);
+}
+
+.match-board .target {
+  border-style: dashed;
+}
+
+.shake {
+  animation: shake 0.45s;
+}
+
+@keyframes shake {
+  15%, 45%, 75% { transform: translateX(-9px); }
+  30%, 60%, 90% { transform: translateX(9px); }
+}
+
+/* Explanations */
+.feedback,
+.matched li {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--good);
+}
+
+.feedback.bad {
+  background: var(--bad);
+}
+
+.feedback .button {
+  background: var(--card);
+}
+
+.matched,
+.missed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matched li,
+.missed li {
+  margin-top: 12px;
+}
+
+.matched strong,
+.missed strong {
+  display: block;
+}
+
+.missed li {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 2px 10px rgb(214 120 152 / 12%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nursing *,
+  .nursing *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

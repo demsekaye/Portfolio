@@ -13,6 +13,16 @@ window.nursingApp = (function () {
   let visit = 0;
   let leavePage = null;
 
+  const PICTURES = {
+    'Normal values': '📊',
+    'Test strategies': '💡',
+    Medications: '💊',
+    Conditions: '🩺',
+    Pediatrics: '🧸',
+    'Maternal newborn': '👶',
+    'Basic nursing care': '🧼',
+  };
+
   // Builds an element. Text is always added as text, never as HTML.
   function el(tag, props, ...children) {
     const node = Object.assign(document.createElement(tag), props);
@@ -34,11 +44,17 @@ window.nursingApp = (function () {
     return el('h1', { textContent: text, tabIndex: -1 });
   }
 
+  // A small picture that only decorates, so screen readers skip it.
+  function picture(emoji) {
+    const node = el('span', { className: 'picture', textContent: emoji });
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  }
+
   function crumbs(...links) {
     const nav = el('nav', { className: 'crumbs', ariaLabel: 'Back' });
     links.forEach(([text, href], i) => {
-      if (i) nav.append(' / ');
-      nav.append(el('a', { href, textContent: text }));
+      nav.append(el('a', { href, textContent: i === links.length - 1 ? `← ${text}` : text }));
     });
     return nav;
   }
@@ -126,10 +142,11 @@ window.nursingApp = (function () {
   function notesHome() {
     const results = el('div', { hidden: true });
     const names = [...new Set(topics.map((topic) => topic.category))];
-    const list = el('ul', { className: 'med-grid' }, ...names.map((name) => {
+    const list = el('ul', { className: 'cards' }, ...names.map((name) => {
       const count = topics.filter((topic) => topic.category === name).length;
-      return el('li', {}, el('a', { className: 'med-box', href: `#/notes/${slug(name)}` },
-        el('span', { textContent: name }),
+      return el('li', {}, el('a', { className: 'card', href: `#/notes/${slug(name)}` },
+        picture(PICTURES[name] || '📖'),
+        el('strong', { textContent: name }),
         el('span', { className: 'count', textContent: `${count} ${count === 1 ? 'topic' : 'topics'}` })));
     }));
     return [crumbs(['Nursing', '#/']), heading('Notes'), searchBox(results, list), results, list];
@@ -155,7 +172,7 @@ window.nursingApp = (function () {
     });
     return {
       nodes: [crumbs(['Nursing', '#/'], ['Notes', '#/notes']),
-        el('div', { className: 'page-top' }, heading(own[0].category), all), jump, ...parts],
+        heading(own[0].category), jump, el('div', { className: 'actions' }, all), ...parts],
       then() {
         const box = openTopic && document.getElementById(`topic-${openTopic}`);
         if (!box) return false;
@@ -168,10 +185,10 @@ window.nursingApp = (function () {
   }
 
   function startPage() {
-    const card = (href, icon, text) => el('a', { className: 'folder-card', href },
-      el('img', { src: `../icons/${icon}.svg`, alt: '' }), el('span', { className: 'label', textContent: text }));
-    return [el('h1', { className: 'sr-only', textContent: 'Nursing', tabIndex: -1 }),
-      el('div', { className: 'folders start' }, card('#/notes', 'notes', 'Notes'), card('#/games', 'games', 'Games'))];
+    const card = (href, icon, text) => el('a', { className: 'card start-card', href },
+      el('img', { src: `../icons/${icon}.svg`, alt: '' }), el('strong', { textContent: text }));
+    return [el('div', { className: 'start' }, heading('Nursing'),
+      el('div', { className: 'cards' }, card('#/notes', 'notes', 'Notes'), card('#/games', 'games', 'Games')))];
   }
 
   function show(nodes, then, moveFocus) {
@@ -223,7 +240,7 @@ window.nursingApp = (function () {
       else show(notesHome(), null, moveFocus);
       return;
     }
-    const game = window.nursingGames.open(name, { data: games, el, button, heading, crumbs, findTopic, topicLink });
+    const game = window.nursingGames.open(name, { data: games, el, button, heading, crumbs, picture, findTopic, topicLink });
     leavePage = game.leave;
     show(game.nodes, null, moveFocus);
   }

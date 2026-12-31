@@ -1,15 +1,17 @@
-// Practice games for the Nursing page. The questions come from Supabase.
+// Practice games for the Nursing page. The questions come from Supabase, and
+// each one lists the highlighted notes that it covers.
 window.nursingGames = (function () {
   const GAMES = [
-    ['match', 'Match Up', 'Pair each medication or condition with its key fact.'],
-    ['first', 'What Comes First?', 'Read the situation and choose the priority.'],
-    ['sort', 'Sort It', 'Put each card in the right group.'],
-    ['values', 'Low, Normal, or High?', 'Judge as many values as you can in 60 seconds.'],
+    ['match', 'Match Up', 'Drag each card to its match.', '🧩'],
+    ['first', 'What Comes First?', 'Choose the priority.', '🚨'],
+    ['sort', 'Sort It', 'Drag each card to the right group.', '🗂️'],
+    ['values', 'Low, Normal, or High?', 'Beat the 60-second clock. It pauses while you read.', '⏱️'],
   ];
-  const PAIRS = 6;
+  const PAIRS = 5;
   const QUESTIONS = 8;
   const CARDS = 10;
   const SECONDS = 60;
+  const STORE = 'nursing-practiced';
 
   let ui = null;
   let area = null;
@@ -24,6 +26,48 @@ window.nursingGames = (function () {
     return copy;
   }
 
+  /* What was answered correctly is remembered on this device, so each round
+     starts with what has been practiced least. */
+
+  let practiced = {};
+  try {
+    practiced = JSON.parse(localStorage.getItem(STORE)) || {};
+  } catch { /* Private windows can refuse storage. The games still work. */ }
+
+  const keyOf = (set, item) => `${set}|${item.a}`;
+
+  function remember(set, item) {
+    const key = keyOf(set, item);
+    practiced[key] = (practiced[key] || 0) + 1;
+    try {
+      localStorage.setItem(STORE, JSON.stringify(practiced));
+    } catch { /* Same as above. */ }
+  }
+
+  function pick(set, items, count) {
+    const times = (item) => practiced[keyOf(set, item)] || 0;
+    return shuffle(items).sort((a, b) => times(a) - times(b)).slice(0, count);
+  }
+
+  function countDone(set, items) {
+    return items.filter((item) => practiced[keyOf(set, item)]).length;
+  }
+
+  function highlightProgress() {
+    const all = new Set();
+    const done = new Set();
+    const add = (set, items) => items.forEach((item) => item.h.forEach((id) => {
+      all.add(id);
+      if (practiced[keyOf(set, item)]) done.add(id);
+    }));
+    [...ui.data.match, ...ui.data.sort].forEach((set) => add(set.title, set.items));
+    add('first', ui.data.first);
+    add('values', ui.data.values);
+    const text = `${done.size} of ${all.size} highlighted notes practiced`;
+    return ui.el('div', { className: 'progress' }, ui.el('span', { textContent: text }),
+      ui.el('progress', { max: all.size, value: done.size, ariaLabel: text }));
+  }
+
   function stopTimer() {
     clearInterval(timer);
     timer = null;
@@ -33,6 +77,76 @@ window.nursingGames = (function () {
   function screen(...nodes) {
     area.replaceChildren(...nodes.filter(Boolean));
     area.focus({ preventScroll: true });
+    // On a phone, a long round starts at the top of the screen.
+    if (area.getBoundingClientRect().bottom > window.innerHeight) area.scrollIntoView();
+  }
+
+  function shake(...nodes) {
+    nodes.forEach((node) => {
+      node.classList.remove('shake');
+      // Reading the size lets the same shake play again.
+      void node.offsetWidth;
+      node.classList.add('shake');
+    });
+  }
+
+  // Lets a card be dragged onto one of the targets, by mouse or finger.
+  // Every card also works by tapping or with the keyboard.
+  function draggable(node, targets, drop) {
+    let from = null;
+    let moved = false;
+    let over = null;
+
+    function end() {
+      from = null;
+      node.classList.remove('dragging');
+      node.style.translate = '';
+      over?.classList.remove('over');
+    }
+
+    node.classList.add('draggable');
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button || node.disabled || node.classList.contains('done')) return;
+      from = { x: event.clientX, y: event.clientY + window.scrollY };
+      moved = false;
+      over = null;
+      const box = node.getBoundingClientRect();
+      node.style.transformOrigin = `${event.clientX - box.left}px ${event.clientY - box.top}px`;
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener('pointermove', (event) => {
+      if (!from) return;
+      const x = event.clientX - from.x;
+      // Near the top or bottom edge, the page scrolls along with the card.
+      if (moved && event.clientY > window.innerHeight - 50) window.scrollBy(0, 14);
+      if (moved && event.clientY < 50) window.scrollBy(0, -14);
+      const y = event.clientY + window.scrollY - from.y;
+      if (!moved && Math.hypot(x, y) < 6) return;
+      moved = true;
+      node.classList.add('dragging');
+      node.style.translate = `${x}px ${y}px`;
+      over?.classList.remove('over');
+      over = targets().find((target) => {
+        const box = target.getBoundingClientRect();
+        return event.clientX >= box.left && event.clientX <= box.right
+          && event.clientY >= box.top && event.clientY <= box.bottom;
+      });
+      over?.classList.add('over');
+    });
+    node.addEventListener('pointerup', () => {
+      if (!from) return;
+      end();
+      if (moved && over) drop(over);
+      // The click that follows a drag is not a tap.
+      setTimeout(() => { moved = false; }, 0);
+    });
+    node.addEventListener('pointercancel', () => {
+      end();
+      moved = false;
+    });
+    node.addEventListener('click', (event) => {
+      if (moved) event.stopImmediatePropagation();
+    }, true);
   }
 
   // Opens in a new tab, so the round is still there afterward.
@@ -44,17 +158,20 @@ window.nursingGames = (function () {
   // The end of a round. `missed` holds [question, answer, topic].
   function results(title, missed, again, change) {
     stopTimer();
-    screen(ui.el('h2', { textContent: title }),
+    screen(ui.picture(missed.length ? '🌷' : '🎉'), ui.el('h2', { textContent: title }),
+      ui.el('div', { className: 'actions' }, ui.button('Play again', 'button', again),
+        change ? ui.button('Choose another set', 'button quiet', change) : null),
       missed.length ? ui.el('h3', { textContent: 'Look at these again' }) : ui.el('p', { textContent: 'Nothing missed. Well done!' }),
       missed.length ? ui.el('ul', { className: 'missed' }, ...missed.map(([question, answer, topic]) =>
-        ui.el('li', {}, ui.el('strong', { textContent: question }), ui.el('div', { textContent: answer }), reviewLink(topic)))) : null,
-      ui.el('div', { className: 'actions' }, ui.button('Play again', 'button', again),
-        change ? ui.button('Choose another set', 'button quiet', change) : null));
+        ui.el('li', {}, ui.el('strong', { textContent: question }), ui.el('div', { textContent: answer }), reviewLink(topic)))) : null);
   }
 
   function chooseSet(sets, play) {
-    screen(ui.el('h2', { textContent: 'Choose a set' }),
-      ui.el('div', { className: 'choices' }, ...sets.map((set) => ui.button(set[0], 'choice', () => play(set)))));
+    screen(ui.el('div', { className: 'choices sets' }, ...sets.map((set) => {
+      const node = ui.button(set.title, 'choice', () => play(set));
+      node.append(ui.el('span', { className: 'count', textContent: `${countDone(set.title, set.items)} of ${set.items.length} practiced` }));
+      return node;
+    })));
   }
 
   // Marks the right and wrong choices, in words as well as color.
@@ -65,112 +182,162 @@ window.nursingGames = (function () {
 
   function feedback(right, why, topic, nextText, next) {
     const go = ui.button(nextText, 'button', next);
-    const box = ui.el('div', { className: `feedback ${right ? 'good' : 'bad'}`, role: 'status' },
-      ui.el('p', {}, ui.el('strong', { textContent: right ? 'Correct. ' : 'Not quite. ' }), why),
+    const box = ui.el('div', { className: `feedback ${right ? 'good' : 'bad'}` },
+      ui.el('p', { role: 'status' }, ui.el('strong', { textContent: right ? 'Correct! ' : 'Not quite. ' }), why),
       right ? null : ui.el('p', {}, reviewLink(topic) || ''), go);
     area.append(box);
     go.focus({ preventScroll: true });
     box.scrollIntoView({ block: 'nearest' });
   }
 
+  // Some pairs could trade answers, so they never share a board.
+  function pickPairs(set) {
+    const chosen = [];
+    for (const item of pick(set.title, set.items, set.items.length)) {
+      const clash = (set.apart || []).some((names) => names.includes(item.a)
+        && chosen.some((other) => names.includes(other.a)));
+      if (!clash) chosen.push(item);
+      if (chosen.length === PAIRS) break;
+    }
+    return chosen;
+  }
+
   function playMatch(set) {
-    const [title, all] = set;
-    const pairs = shuffle(all).slice(0, PAIRS);
-    const missed = new Map();
+    const pairs = pickPairs(set);
+    const missed = new Set();
     let picked = null;
     let left = pairs.length;
-    let tries = 0;
-    const status = ui.el('p', { className: 'quiet-text', role: 'status', textContent: 'Tap one from each side.' });
+    const status = ui.el('div', { className: 'match-status', role: 'status' }, 'Drag a pink card onto its match, or tap one and then the other.');
+    const matched = ui.el('ul', { className: 'matched' });
+    const tiles = new Map();
+
+    function unpick() {
+      picked?.setAttribute('aria-pressed', 'false');
+      picked = null;
+    }
+
+    function join(first, second) {
+      unpick();
+      const [card, target] = tiles.get(first).side ? [second, first] : [first, second];
+      const pair = tiles.get(card).pair;
+      if (tiles.get(target).pair !== pair) {
+        missed.add(pair);
+        status.className = 'match-status bad';
+        status.textContent = `"${pair.a}" and "${tiles.get(target).pair.b}" do not go together. Try again.`;
+        [card, target].forEach((node) => node.classList.add('wrong'));
+        shake(card, target);
+        setTimeout(() => [card, target].forEach((node) => node.classList.remove('wrong')), 900);
+        return;
+      }
+      if (!missed.has(pair)) remember(set.title, pair);
+      left -= 1;
+      [card, target].forEach((node) => {
+        node.classList.add('right', 'done');
+        node.disabled = true;
+      });
+      const explained = [ui.el('strong', { textContent: `✓ ${pair.a}: ${pair.b}` }), pair.why];
+      status.className = 'match-status good';
+      status.replaceChildren(...explained);
+      if (left) {
+        [...tiles.keys()].find((node) => !node.disabled).focus({ preventScroll: true });
+        return;
+      }
+      const done = ui.button('See results', 'button', () => {
+        const right = pairs.length - missed.size;
+        results(`${right} of ${pairs.length} matched on the first try`,
+          [...missed].map((item) => [item.a, `${item.b}. ${item.why}`, item.topic]),
+          () => playMatch(set), () => chooseSet(ui.data.match, playMatch));
+      });
+      matched.append(...pairs.filter((item) => item !== pair).map((item) =>
+        ui.el('li', {}, ui.el('strong', { textContent: `✓ ${item.a}: ${item.b}` }), item.why)));
+      matched.before(ui.el('div', { className: 'actions' }, done));
+      done.focus({ preventScroll: true });
+    }
 
     function tile(pair, side) {
-      const node = ui.button(pair[side], 'choice', () => {
-        area.querySelectorAll('.wrong').forEach((other) => other.classList.remove('wrong'));
-        if (!picked || picked.side === side) {
-          const same = picked?.node === node;
-          picked?.node.setAttribute('aria-pressed', 'false');
-          picked = same ? null : { node, pair, side };
-          node.setAttribute('aria-pressed', String(!same));
+      const node = ui.button(side ? pair.b : pair.a, `choice ${side ? 'target' : ''}`, () => {
+        if (picked && tiles.get(picked).side !== side) {
+          join(picked, node);
           return;
         }
-        const other = picked;
-        picked = null;
-        other.node.setAttribute('aria-pressed', 'false');
-        tries += 1;
-        if (other.pair === pair) {
-          [node, other.node].forEach((done) => { done.classList.add('right'); done.disabled = true; });
-          left -= 1;
-          status.textContent = `Correct: ${pair[0]} and ${pair[1]}. ${left} left.`;
-          if (!left) finish();
-          else area.querySelector('.choice:not(:disabled)').focus({ preventScroll: true });
-          return;
-        }
-        [node, other.node].forEach((bad) => bad.classList.add('wrong'));
-        const asked = side === 0 ? pair : other.pair;
-        missed.set(asked, true);
-        status.textContent = `${node.textContent} and ${other.node.textContent} do not go together. Try again.`;
+        const same = picked === node;
+        unpick();
+        if (same) return;
+        picked = node;
+        node.setAttribute('aria-pressed', 'true');
       });
       node.setAttribute('aria-pressed', 'false');
+      tiles.set(node, { pair, side });
+      if (!side) {
+        draggable(node, () => [...tiles.keys()].filter((other) => tiles.get(other).side && !other.disabled),
+          (target) => join(node, target));
+      }
       return node;
     }
 
-    function finish() {
-      results(`All ${pairs.length} pairs matched in ${tries} tries`,
-        [...missed.keys()].map((pair) => [pair[0], pair[1], pair[2]]),
-        () => playMatch(set), () => chooseSet(ui.data.match, playMatch));
-    }
-
-    screen(ui.el('h2', { textContent: title }), status,
+    screen(ui.el('h2', { textContent: set.title }), status,
       ui.el('div', { className: 'match-board' },
         ui.el('div', { className: 'choices' }, ...shuffle(pairs).map((pair) => tile(pair, 0))),
-        ui.el('div', { className: 'choices' }, ...shuffle(pairs).map((pair) => tile(pair, 1)))));
+        ui.el('div', { className: 'choices' }, ...shuffle(pairs).map((pair) => tile(pair, 1)))),
+      matched);
   }
 
   // One card at a time with a few choices: used by two of the games.
-  // Each question is { text, options, answer, why, topic, title }.
-  function playQuestions(questions, className, again, change) {
+  // Each question is { item, options, answer }. With `drag`, the card can be
+  // dragged onto a choice.
+  function playQuestions(set, title, questions, drag, again, change) {
     const missed = [];
     let at = 0;
 
     function ask() {
-      const question = questions[at];
-      const choices = question.options.map((text) => ui.button(text, 'choice', () => {
-        const right = text === question.answer;
+      const { item, options, answer } = questions[at];
+      const card = ui.el('div', { className: 'big-card question' }, item.a);
+      const choices = options.map((text) => ui.button(text, 'choice', () => choose(text)));
+
+      function choose(text) {
+        const right = text === answer;
+        card.classList.add('done');
         choices.forEach((choice, i) => {
           choice.disabled = true;
-          if (question.options[i] === question.answer) mark(choice, true);
-          else if (question.options[i] === text) mark(choice, false);
+          if (options[i] === answer) mark(choice, true);
+          else if (options[i] === text) {
+            mark(choice, false);
+            shake(card, choice);
+          }
         });
-        if (!right) missed.push([question.text, `${question.answer}. ${question.why}`, question.topic]);
+        if (right) remember(set, item);
+        else missed.push([item.a, `${answer}. ${item.why}`, item.topic]);
         at += 1;
         const last = at === questions.length;
-        feedback(right, question.why, question.topic, last ? 'See results' : 'Next', () => {
+        feedback(right, item.why, item.topic, last ? 'See results' : 'Next', () => {
           if (last) results(`${questions.length - missed.length} of ${questions.length} correct`, missed, again, change);
           else ask();
         });
-      }));
-      screen(question.title ? ui.el('h2', { textContent: question.title }) : null,
-        ui.el('p', { className: 'quiet-text', textContent: `${at + 1} of ${questions.length}` }),
-        ui.el('p', { className: 'question', textContent: question.text }),
-        ui.el('div', { className: `choices ${className}` }, ...choices));
+      }
+
+      if (drag) draggable(card, () => choices, (target) => target.click());
+      screen(title ? ui.el('h2', { textContent: title }) : null,
+        ui.el('p', { className: 'quiet-text', textContent: `${at + 1} of ${questions.length}${drag && !at ? ' · Drag the card, or tap a group' : ''}` }),
+        card, ui.el('div', { className: `choices ${drag ? 'groups' : ''}` }, ...choices));
     }
 
     ask();
   }
 
   function playFirst() {
-    playQuestions(shuffle(ui.data.first).slice(0, QUESTIONS).map(([text, options, why, topic]) => (
-      { text, options: shuffle(options), answer: options[0], why, topic })), '', playFirst);
+    playQuestions('first', '', pick('first', ui.data.first, QUESTIONS).map((item) => (
+      { item, options: shuffle(item.options), answer: item.options[0] })), false, playFirst);
   }
 
   function playSort(set) {
-    const [title, groups, cards] = set;
-    playQuestions(shuffle(cards).slice(0, CARDS).map(([text, group, why, topic]) => (
-      { title, text, options: groups, answer: groups[group], why, topic })), 'groups',
+    playQuestions(set.title, set.title, shuffle(pick(set.title, set.items, CARDS)).map((item) => (
+      { item, options: set.groups, answer: set.groups[item.g] })), true,
     () => playSort(set), () => chooseSet(ui.data.sort, playSort));
   }
 
   // Picks low, normal or high first, then a value that fits it.
-  function makeValue([name, unit, low, high, min, max, step, topic]) {
+  function makeValue(item) {
+    const { unit, low, high, min, max, step } = item;
     const kinds = ['Normal'];
     if (low !== null) kinds.push('Low');
     if (high !== null) kinds.push('High');
@@ -186,7 +353,8 @@ window.nursingGames = (function () {
     const value = (from + Math.floor(Math.random() * (to - from + 1))) * step;
     let range = `${show(low ?? min)} to ${withUnit(show(high ?? max))}`;
     if (low === null) range = `less than ${withUnit(show(high + step))}`;
-    return { name, topic, answer, shown: withUnit(show(value)), range };
+    const meaning = { Low: item.ifLow, High: item.ifHigh, Normal: '' }[answer];
+    return { answer, shown: withUnit(show(value)), why: `The expected range is ${range}. ${meaning}`.trim() };
   }
 
   function playValues() {
@@ -196,7 +364,7 @@ window.nursingGames = (function () {
     let total = 0;
     let left = SECONDS;
     let paused = false;
-    const clock = ui.el('span', { className: 'clock' });
+    const clock = ui.el('span', {});
     const score = ui.el('span', {});
 
     function update() {
@@ -209,34 +377,35 @@ window.nursingGames = (function () {
     }
 
     function ask() {
-      if (left <= 0) {
-        finish();
-        return;
-      }
       paused = false;
-      if (!deck.length) deck = shuffle(ui.data.values);
-      const item = makeValue(deck.pop());
+      if (!deck.length) deck = pick('values', ui.data.values, ui.data.values.length).reverse();
+      const item = deck.pop();
+      const value = makeValue(item);
       const names = ['Low', 'Normal', 'High'];
+      const card = ui.el('div', { className: 'big-card value' }, ui.el('span', { textContent: item.a }), ui.el('strong', { textContent: value.shown }));
       const choices = names.map((name) => ui.button(name, 'choice', () => {
-        total += 1;
-        if (name === item.answer) {
-          right += 1;
-          update();
-          ask();
-          return;
-        }
-        // The clock waits while the right answer is on the screen.
+        const correct = name === value.answer;
+        // The clock waits while the explanation is on the screen.
         paused = true;
-        missed.push([`${item.name}: ${item.shown}`, `${item.answer}. Expected: ${item.range}.`, item.topic]);
+        total += 1;
+        if (correct) {
+          right += 1;
+          remember('values', item);
+        } else {
+          missed.push([`${item.a}: ${value.shown}`, `${value.answer}. ${value.why}`, item.topic]);
+        }
+        update();
         choices.forEach((choice, i) => {
           choice.disabled = true;
-          if (names[i] === item.answer) mark(choice, true);
-          else if (names[i] === name) mark(choice, false);
+          if (names[i] === value.answer) mark(choice, true);
+          else if (names[i] === name) {
+            mark(choice, false);
+            shake(card, choice);
+          }
         });
-        feedback(false, `Expected: ${item.range}. The clock is paused.`, item.topic, 'Next', ask);
+        feedback(correct, value.why, item.topic, 'Next', ask);
       }));
-      screen(ui.el('p', { className: 'quiet-text score' }, clock, score),
-        ui.el('p', { className: 'question value' }, ui.el('span', { textContent: item.name }), ui.el('strong', { textContent: item.shown })),
+      screen(ui.el('p', { className: 'quiet-text score' }, clock, score), card,
         ui.el('div', { className: 'choices groups' }, ...choices));
     }
 
@@ -263,13 +432,13 @@ window.nursingGames = (function () {
     open(name, tools) {
       ui = tools;
       stopTimer();
-      const game = GAMES.find(([id]) => id === name && ui.data[id]);
+      const game = GAMES.find(([id]) => id === name);
       if (!game) {
         return {
-          nodes: [ui.crumbs(['Nursing', '#/']), ui.heading('Games'),
-            ui.el('ul', { className: 'game-list' }, ...GAMES.filter(([id]) => ui.data[id]).map(([id, title, text]) =>
-              ui.el('li', {}, ui.el('a', { className: 'med-box game-box', href: `#/games/${id}` },
-                ui.el('strong', { textContent: title }), ui.el('span', { textContent: text })))))],
+          nodes: [ui.crumbs(['Nursing', '#/']), ui.heading('Games'), highlightProgress(),
+            ui.el('ul', { className: 'cards' }, ...GAMES.map(([id, title, text, emoji]) =>
+              ui.el('li', {}, ui.el('a', { className: 'card game-card', href: `#/games/${id}` },
+                ui.picture(emoji), ui.el('strong', { textContent: title }), ui.el('span', { textContent: text })))))],
           leave: stopTimer,
         };
       }
@@ -277,7 +446,7 @@ window.nursingGames = (function () {
       START[name]();
       return {
         nodes: [ui.crumbs(['Nursing', '#/'], ['Games', '#/games']), ui.heading(game[1]),
-          ui.el('p', { textContent: game[2] }), area],
+          ui.el('p', { className: 'quiet-text', textContent: game[2] }), area],
         leave: stopTimer,
       };
     },
